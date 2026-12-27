@@ -48,6 +48,9 @@ export function assertSameOrigin(request: Request): void {
   const env = getServerEnv();
   const allowedOrigins = new Set<string>();
   allowedOrigins.add(new URL(env.resolvedAppUrl).origin);
+  // Frontend origins calling cross-origin are legitimate callers; CORS
+  // (middleware) plus this allowlist together replace same-origin here.
+  for (const origin of env.corsOriginSet) allowedOrigins.add(origin);
 
   if (env.VERCEL_URL) {
     allowedOrigins.add(
