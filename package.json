@@ -1,5 +1,5 @@
 {
-  "name": "vyapaarsetu-ai",
+  "name": "vyapaarsetu-backend",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -8,10 +8,10 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test src/lib/money.test.ts src/lib/guard.test.ts src/lib/negotiation.test.ts src/lib/batch1.test.ts",
+    "test:batch1": "node --import tsx --test src/lib/batch1.test.ts",
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push",
-    "db:seed": "tsx src/db/seed.ts",
-    "test:batch1": "node --import tsx --test src/lib/batch1.test.ts"
+    "db:seed": "tsx src/db/seed.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
