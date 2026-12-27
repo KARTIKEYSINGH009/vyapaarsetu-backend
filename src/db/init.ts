@@ -144,6 +144,18 @@ const DDL: string[] = [
     simulated boolean NOT NULL DEFAULT true,
     created_at timestamptz NOT NULL DEFAULT now()
   )`,
+  `CREATE TABLE IF NOT EXISTS purchases (
+    id text PRIMARY KEY,
+    owner_user_id text NOT NULL,
+    workspace_id text NOT NULL,
+    product text NOT NULL,
+    quantity integer NOT NULL,
+    paise integer NOT NULL,
+    status text NOT NULL DEFAULT 'Review',
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+  )`,
+  `CREATE INDEX IF NOT EXISTS purchases_owner_created_idx ON purchases (owner_user_id, created_at)`,
   `CREATE INDEX IF NOT EXISTS negotiation_messages_run_idx ON negotiation_messages (run_id)`,
   `CREATE INDEX IF NOT EXISTS negotiation_messages_created_idx ON negotiation_messages (created_at)`,
   // Unique indexes the seed/procurement upserts conflict-target. Slug uniques

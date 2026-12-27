@@ -142,3 +142,16 @@ export const negotiationMessages = pgTable("negotiation_messages", {
   index("negotiation_messages_run_idx").on(t.runId),
   index("negotiation_messages_created_idx").on(t.createdAt),
 ]);
+
+/** Exact-UI purchases (zip Purchases collection), owned by backend user/workspace. */
+export const purchases = pgTable("purchases", {
+  id: text("id").primaryKey(),
+  ownerUserId: text("owner_user_id").notNull(),
+  workspaceId: text("workspace_id").notNull(),
+  product: text("product").notNull(),
+  quantity: integer("quantity").notNull(),
+  paise: integer("paise").notNull(),
+  status: text("status").notNull().default("Review"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("purchases_owner_created_idx").on(t.ownerUserId, t.createdAt)]);
