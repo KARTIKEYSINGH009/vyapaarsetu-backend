@@ -61,42 +61,54 @@ export function extractCookieValue(request: Request, name: string): string | nul
   return null;
 }
 
+function cookieSameSite(): "lax" | "none" {
+  return process.env.SESSION_COOKIE_SAMESITE === "none" ? "none" : "lax";
+}
+
+function cookieDomain(): string | undefined {
+  return process.env.SESSION_COOKIE_DOMAIN || undefined;
+}
+
 export function setSessionCookies(
   response: NextResponse,
   rawToken: string,
   activeWorkspaceId: string
 ): void {
-  const secure = isProduction();
+  const secure = isProduction() || cookieSameSite() === "none";
   response.cookies.set(SESSION_COOKIE_NAME, rawToken, {
     httpOnly: true,
-    sameSite: "lax",
+    sameSite: cookieSameSite(),
     secure,
     path: "/",
+    domain: cookieDomain(),
     maxAge: SESSION_TTL_SECONDS,
   });
   response.cookies.set(WORKSPACE_COOKIE_NAME, activeWorkspaceId, {
     httpOnly: true,
-    sameSite: "lax",
+    sameSite: cookieSameSite(),
     secure,
     path: "/",
+    domain: cookieDomain(),
     maxAge: SESSION_TTL_SECONDS,
   });
 }
 
 export function clearSessionCookies(response: NextResponse): void {
-  const secure = isProduction();
+  const secure = isProduction() || cookieSameSite() === "none";
   response.cookies.set(SESSION_COOKIE_NAME, "", {
     httpOnly: true,
-    sameSite: "lax",
+    sameSite: cookieSameSite(),
     secure,
     path: "/",
+    domain: cookieDomain(),
     maxAge: 0,
   });
   response.cookies.set(WORKSPACE_COOKIE_NAME, "", {
     httpOnly: true,
-    sameSite: "lax",
+    sameSite: cookieSameSite(),
     secure,
     path: "/",
+    domain: cookieDomain(),
     maxAge: 0,
   });
 }
