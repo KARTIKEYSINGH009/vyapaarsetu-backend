@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource-variable/noto-sans-devanagari": "^6.0.0",
     "@fontsource/instrument-serif": "^5.3.1",
     "@neondatabase/serverless": "^1.2.2",
     "drizzle-orm": "^0.45.4",
