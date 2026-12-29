@@ -2,8 +2,9 @@ import { neon } from "@neondatabase/serverless";
 import { drizzle, type NeonHttpDatabase } from "drizzle-orm/neon-http";
 import * as demoSchema from "./schema";
 import * as authSchema from "./schema.auth";
+import * as agentSchema from "./schema.agent";
 
-const mergedSchema = { ...demoSchema, ...authSchema };
+const mergedSchema = { ...demoSchema, ...authSchema, ...agentSchema };
 export type AppDatabase = NeonHttpDatabase<typeof mergedSchema>;
 
 let cached: AppDatabase | null = null;
@@ -35,3 +36,4 @@ export class DatabaseNotConfiguredError extends Error {
 export const schema = mergedSchema;
 export * from "./schema";
 export * from "./schema.auth";
+export * from "./schema.agent";

@@ -202,11 +202,65 @@ const AUTH_DDL: string[] = [
   "CREATE OR REPLACE TRIGGER trg_platform_audit_logs_immutable\nBEFORE UPDATE OR DELETE ON \"platform_audit_logs\"\nFOR EACH ROW EXECUTE FUNCTION prevent_audit_log_mutation()"
 ];
 
+const AGENT_DDL: string[] = [
+  `CREATE TABLE IF NOT EXISTS agent_business_stories (
+    id text PRIMARY KEY, workspace_id text NOT NULL REFERENCES workspaces(id) ON DELETE cascade,
+    user_id text NOT NULL REFERENCES users(id) ON DELETE cascade, story_text text NOT NULL,
+    language text NOT NULL DEFAULT 'hi', extraction_provider text NOT NULL DEFAULT 'deterministic',
+    status text NOT NULL DEFAULT 'proposed', created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now())`,
+  `CREATE INDEX IF NOT EXISTS agent_stories_ws_created_idx ON agent_business_stories (workspace_id, created_at)`,
+  `CREATE TABLE IF NOT EXISTS agent_memory_proposals (
+    id text PRIMARY KEY, workspace_id text NOT NULL REFERENCES workspaces(id) ON DELETE cascade,
+    story_id text NOT NULL REFERENCES agent_business_stories(id) ON DELETE cascade,
+    field text NOT NULL, label text NOT NULL, value jsonb NOT NULL, display_value text NOT NULL,
+    source text NOT NULL DEFAULT 'deterministic', status text NOT NULL DEFAULT 'pending',
+    created_at timestamptz NOT NULL DEFAULT now(), decided_at timestamptz)`,
+  `CREATE INDEX IF NOT EXISTS agent_proposals_story_idx ON agent_memory_proposals (story_id)`,
+  `CREATE INDEX IF NOT EXISTS agent_proposals_ws_idx ON agent_memory_proposals (workspace_id)`,
+  `CREATE TABLE IF NOT EXISTS agent_runs (
+    id text PRIMARY KEY, workspace_id text NOT NULL REFERENCES workspaces(id) ON DELETE cascade,
+    user_id text NOT NULL REFERENCES users(id) ON DELETE cascade,
+    story_id text NOT NULL REFERENCES agent_business_stories(id) ON DELETE cascade,
+    status text NOT NULL DEFAULT 'awaiting_approval', quantity integer NOT NULL,
+    ceiling_paise integer NOT NULL, best_supplier text NOT NULL, best_landed_paise integer NOT NULL,
+    saving_paise integer NOT NULL, pool_founders integer NOT NULL, pool_units integer NOT NULL,
+    quotes jsonb NOT NULL, trace jsonb NOT NULL, hindi_summary text NOT NULL,
+    simulated boolean NOT NULL DEFAULT true, created_at timestamptz NOT NULL DEFAULT now())`,
+  `CREATE INDEX IF NOT EXISTS agent_runs_ws_created_idx ON agent_runs (workspace_id, created_at)`,
+  `CREATE TABLE IF NOT EXISTS agent_approvals (
+    id text PRIMARY KEY, workspace_id text NOT NULL REFERENCES workspaces(id) ON DELETE cascade,
+    run_id text NOT NULL REFERENCES agent_runs(id) ON DELETE cascade,
+    status text NOT NULL DEFAULT 'pending',
+    decided_by_user_id text REFERENCES users(id) ON DELETE set null, decided_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now())`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS agent_approvals_run_uq ON agent_approvals (run_id)`,
+  `CREATE INDEX IF NOT EXISTS agent_approvals_ws_idx ON agent_approvals (workspace_id)`,
+  `CREATE TABLE IF NOT EXISTS agent_purchase_orders (
+    id text PRIMARY KEY, workspace_id text NOT NULL REFERENCES workspaces(id) ON DELETE cascade,
+    approval_id text NOT NULL REFERENCES agent_approvals(id) ON DELETE cascade,
+    run_id text NOT NULL REFERENCES agent_runs(id) ON DELETE cascade,
+    po_number text NOT NULL, supplier_name text NOT NULL, item_label text NOT NULL,
+    quantity integer NOT NULL, landed_paise integer NOT NULL, total_paise integer NOT NULL,
+    saving_paise integer NOT NULL, status text NOT NULL DEFAULT 'issued_simulated',
+    simulated boolean NOT NULL DEFAULT true, created_at timestamptz NOT NULL DEFAULT now())`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS agent_po_approval_uq ON agent_purchase_orders (approval_id)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS agent_po_number_uq ON agent_purchase_orders (po_number)`,
+  `CREATE TABLE IF NOT EXISTS agent_growth_records (
+    id text PRIMARY KEY, workspace_id text NOT NULL REFERENCES workspaces(id) ON DELETE cascade,
+    approval_id text NOT NULL REFERENCES agent_approvals(id) ON DELETE cascade,
+    run_id text NOT NULL REFERENCES agent_runs(id) ON DELETE cascade,
+    saving_paise integer NOT NULL, stock_out_avoided boolean NOT NULL DEFAULT true,
+    record_label text NOT NULL, simulated boolean NOT NULL DEFAULT true,
+    created_at timestamptz NOT NULL DEFAULT now())`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS agent_growth_approval_uq ON agent_growth_records (approval_id)`,
+];
+
 let initialised: Promise<void> | null = null;
 
 async function initialiseOnce(): Promise<void> {
   const db = getDb();
-  for (const statement of [...DDL, ...AUTH_DDL]) {
+  for (const statement of [...DDL, ...AUTH_DDL, ...AGENT_DDL]) {
     await db.execute(sql.raw(statement));
   }
   await seedDatabase(db);

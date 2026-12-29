@@ -1,0 +1,87 @@
+import { boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { users, workspaces } from "./schema.auth";
+
+export const agentBusinessStories = pgTable("agent_business_stories", {
+  id: text("id").primaryKey(),
+  workspaceId: text("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  storyText: text("story_text").notNull(),
+  language: text("language").notNull().default("hi"),
+  extractionProvider: text("extraction_provider").notNull().default("deterministic"),
+  status: text("status").notNull().default("proposed"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [index("agent_stories_ws_created_idx").on(t.workspaceId, t.createdAt)]);
+
+export const agentMemoryProposals = pgTable("agent_memory_proposals", {
+  id: text("id").primaryKey(),
+  workspaceId: text("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  storyId: text("story_id").notNull().references(() => agentBusinessStories.id, { onDelete: "cascade" }),
+  field: text("field").notNull(),
+  label: text("label").notNull(),
+  value: jsonb("value").$type<unknown>().notNull(),
+  displayValue: text("display_value").notNull(),
+  source: text("source").notNull().default("deterministic"),
+  status: text("status").notNull().default("pending"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+}, (t) => [index("agent_proposals_story_idx").on(t.storyId), index("agent_proposals_ws_idx").on(t.workspaceId)]);
+
+export const agentRuns = pgTable("agent_runs", {
+  id: text("id").primaryKey(),
+  workspaceId: text("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  storyId: text("story_id").notNull().references(() => agentBusinessStories.id, { onDelete: "cascade" }),
+  status: text("status").notNull().default("awaiting_approval"),
+  quantity: integer("quantity").notNull(),
+  ceilingPaise: integer("ceiling_paise").notNull(),
+  bestSupplier: text("best_supplier").notNull(),
+  bestLandedPaise: integer("best_landed_paise").notNull(),
+  savingPaise: integer("saving_paise").notNull(),
+  poolFounders: integer("pool_founders").notNull(),
+  poolUnits: integer("pool_units").notNull(),
+  quotes: jsonb("quotes").$type<unknown>().notNull(),
+  trace: jsonb("trace").$type<unknown>().notNull(),
+  hindiSummary: text("hindi_summary").notNull(),
+  simulated: boolean("simulated").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [index("agent_runs_ws_created_idx").on(t.workspaceId, t.createdAt)]);
+
+export const agentApprovals = pgTable("agent_approvals", {
+  id: text("id").primaryKey(),
+  workspaceId: text("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  runId: text("run_id").notNull().references(() => agentRuns.id, { onDelete: "cascade" }),
+  status: text("status").notNull().default("pending"),
+  decidedByUserId: text("decided_by_user_id").references(() => users.id, { onDelete: "set null" }),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [uniqueIndex("agent_approvals_run_uq").on(t.runId), index("agent_approvals_ws_idx").on(t.workspaceId)]);
+
+export const agentPurchaseOrders = pgTable("agent_purchase_orders", {
+  id: text("id").primaryKey(),
+  workspaceId: text("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  approvalId: text("approval_id").notNull().references(() => agentApprovals.id, { onDelete: "cascade" }),
+  runId: text("run_id").notNull().references(() => agentRuns.id, { onDelete: "cascade" }),
+  poNumber: text("po_number").notNull(),
+  supplierName: text("supplier_name").notNull(),
+  itemLabel: text("item_label").notNull(),
+  quantity: integer("quantity").notNull(),
+  landedPaise: integer("landed_paise").notNull(),
+  totalPaise: integer("total_paise").notNull(),
+  savingPaise: integer("saving_paise").notNull(),
+  status: text("status").notNull().default("issued_simulated"),
+  simulated: boolean("simulated").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [uniqueIndex("agent_po_approval_uq").on(t.approvalId), uniqueIndex("agent_po_number_uq").on(t.poNumber)]);
+
+export const agentGrowthRecords = pgTable("agent_growth_records", {
+  id: text("id").primaryKey(),
+  workspaceId: text("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  approvalId: text("approval_id").notNull().references(() => agentApprovals.id, { onDelete: "cascade" }),
+  runId: text("run_id").notNull().references(() => agentRuns.id, { onDelete: "cascade" }),
+  savingPaise: integer("saving_paise").notNull(),
+  stockOutAvoided: boolean("stock_out_avoided").notNull().default(true),
+  recordLabel: text("record_label").notNull(),
+  simulated: boolean("simulated").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [uniqueIndex("agent_growth_approval_uq").on(t.approvalId)]);
