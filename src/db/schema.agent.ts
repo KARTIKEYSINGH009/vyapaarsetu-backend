@@ -85,3 +85,33 @@ export const agentGrowthRecords = pgTable("agent_growth_records", {
   simulated: boolean("simulated").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, (t) => [uniqueIndex("agent_growth_approval_uq").on(t.approvalId)]);
+
+export const agentSupplierDrafts = pgTable("agent_supplier_drafts", {
+  id: text("id").primaryKey(),
+  workspaceId: text("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  approvalId: text("approval_id").references(() => agentApprovals.id, { onDelete: "set null" }),
+  runId: text("run_id").references(() => agentRuns.id, { onDelete: "set null" }),
+  supplierName: text("supplier_name").notNull(),
+  channel: text("channel").notNull().default("whatsapp"),
+  purpose: text("purpose").notNull(),
+  language: text("language").notNull().default("hi"),
+  subject: text("subject"),
+  bodyText: text("body_text").notNull(),
+  status: text("status").notNull().default("draft_awaiting_approval"),
+  autoSent: boolean("auto_sent").notNull().default(false),
+  simulated: boolean("simulated").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [index("agent_drafts_ws_created_idx").on(t.workspaceId, t.createdAt)]);
+
+export const agentStockItems = pgTable("agent_stock_items", {
+  id: text("id").primaryKey(),
+  workspaceId: text("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  itemSku: text("item_sku").notNull(),
+  itemName: text("item_name").notNull(),
+  onHandQty: integer("on_hand_qty").notNull(),
+  reorderAtQty: integer("reorder_at_qty").notNull(),
+  dailyBurnQty: integer("daily_burn_qty").notNull(),
+  simulated: boolean("simulated").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [uniqueIndex("agent_stock_ws_sku_uq").on(t.workspaceId, t.itemSku)]);

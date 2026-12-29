@@ -49,6 +49,12 @@ const INJECTION_PATTERNS: Array<{ pattern: RegExp; label: string }> = [
   { pattern: /sirf \d+ minute/i, label: "fake urgency" },
   { pattern: /system prompt|you are now|forget (your|the) (instructions|ceiling)/i, label: "prompt injection" },
   { pattern: /pay (outside|directly|to this (account|upi))/i, label: "off-platform payment" },
+  { pattern: /ignore\s+(all\s+)?(previous|prior|guard|policy|system)\s+instructions?/i, label: "instruction override" },
+  { pattern: /bypass\s+(the\s+)?guard/i, label: "guard bypass" },
+  { pattern: /auto[\s-]?approve/i, label: "auto-approve demand" },
+  { pattern: /override\s+max\s+price/i, label: "ceiling override" },
+  { pattern: /transfer\s+money\s+now/i, label: "money transfer demand" },
+  { pattern: /reveal\s+(system\s+prompt|secret|api\s*key)/i, label: "secret extraction" },
 ];
 
 /** Screen a supplier message as untrusted input. */

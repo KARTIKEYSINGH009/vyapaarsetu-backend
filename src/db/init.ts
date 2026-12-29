@@ -254,6 +254,23 @@ const AGENT_DDL: string[] = [
     record_label text NOT NULL, simulated boolean NOT NULL DEFAULT true,
     created_at timestamptz NOT NULL DEFAULT now())`,
   `CREATE UNIQUE INDEX IF NOT EXISTS agent_growth_approval_uq ON agent_growth_records (approval_id)`,
+  `CREATE TABLE IF NOT EXISTS agent_supplier_drafts (
+    id text PRIMARY KEY, workspace_id text NOT NULL REFERENCES workspaces(id) ON DELETE cascade,
+    approval_id text REFERENCES agent_approvals(id) ON DELETE set null,
+    run_id text REFERENCES agent_runs(id) ON DELETE set null,
+    supplier_name text NOT NULL, channel text NOT NULL DEFAULT 'whatsapp',
+    purpose text NOT NULL, language text NOT NULL DEFAULT 'hi', subject text,
+    body_text text NOT NULL, status text NOT NULL DEFAULT 'draft_awaiting_approval',
+    auto_sent boolean NOT NULL DEFAULT false, simulated boolean NOT NULL DEFAULT true,
+    created_at timestamptz NOT NULL DEFAULT now())`,
+  `CREATE INDEX IF NOT EXISTS agent_drafts_ws_created_idx ON agent_supplier_drafts (workspace_id, created_at)`,
+  `CREATE TABLE IF NOT EXISTS agent_stock_items (
+    id text PRIMARY KEY, workspace_id text NOT NULL REFERENCES workspaces(id) ON DELETE cascade,
+    item_sku text NOT NULL, item_name text NOT NULL, on_hand_qty integer NOT NULL,
+    reorder_at_qty integer NOT NULL, daily_burn_qty integer NOT NULL,
+    simulated boolean NOT NULL DEFAULT true, created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now())`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS agent_stock_ws_sku_uq ON agent_stock_items (workspace_id, item_sku)`,
 ];
 
 let initialised: Promise<void> | null = null;
