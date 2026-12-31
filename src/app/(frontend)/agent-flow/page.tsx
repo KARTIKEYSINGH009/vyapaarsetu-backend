@@ -63,10 +63,22 @@ export default function AgentFlow() {
     setError(''); setListening(true)
     try { input.start() } catch { setListening(false) }
   }
+  function runSummary() {
+    if (!run) return ''
+    if (lang === 'hi') return run.hindiSummary
+    const shreeBlocked = Boolean(run.quotes?.find((q: any) => q.supplier === 'Shree Packaging')?.blocked)
+    return COPY.en.summary(run.best.supplier, {
+      ceilingPaise: run.memory?.ceilingPaise ?? 1500,
+      unitPaise: run.best.landedPaise,
+      totalPaise: run.totalPaise,
+      savingPaise: run.savingPaise,
+      shreeBlocked,
+    })
+  }
   function listen() {
     if (!run || !('speechSynthesis' in window)) return
     window.speechSynthesis.cancel()
-    const text = lang === 'hi' ? run.hindiSummary : COPY.en.summary(run.best.supplier)
+    const text = runSummary()
     const u = new SpeechSynthesisUtterance(text)
     u.lang = lang === 'hi' ? 'hi-IN' : 'en-IN'; u.rate = 0.94
     const v = window.speechSynthesis.getVoices().find((x) => x.lang.toLowerCase().startsWith(u.lang.slice(0, 2)))
@@ -87,7 +99,12 @@ export default function AgentFlow() {
       <StepCard n={1} title={t.step1}>
         <label className="block text-[17px] font-medium" htmlFor="story">{t.storyQ}</label>
         <textarea
-          id="story" value={story} onChange={(e) => setStory(e.target.value)} rows={3}
+          id="story" value={story} onChange={(e) => {
+            setStory(e.target.value)
+            if (storyId || proposals.length > 0 || confirmed || run) {
+              setStoryId(''); setProposals([]); setConfirmed(false); setRun(null); setDecision(null); setDraft(null)
+            }
+          }} rows={3}
           className="mt-4 w-full rounded-[24px] border border-[#191815]/25 bg-white p-6 text-[19px] leading-relaxed tracking-[-0.02em] outline-none focus:border-[#fa4e23]"
         />
         <div className="mt-5">
@@ -148,8 +165,15 @@ export default function AgentFlow() {
           </>
         ) : (
           <>
-            <Quotes lang={lang} quotes={run.quotes} />
-            <Decision lang={lang} summary={lang === 'hi' ? run.hindiSummary : COPY.en.summary(run.best.supplier)} onListen={listen}>
+            <Quotes lang={lang} quotes={run.quotes} pool={run.pool} />
+            <Decision
+              lang={lang}
+              summary={runSummary()}
+              savingPaise={run.savingPaise}
+              totalPaise={run.totalPaise}
+              unitPaise={run.best.landedPaise}
+              onListen={listen}
+            >
               {!decision ? (
                 <div className="mt-5 flex flex-wrap gap-3">
                   <button disabled={!!busy} className="btn orange flex-1"

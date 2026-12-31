@@ -26,18 +26,18 @@ export async function POST(request: Request) {
     const parsed = Body.safeParse(await safeReadJson(request, 4 * 1024));
     if (!parsed.success) throw new AppError(400, "VALIDATION_ERROR", "Invalid draft request.");
     const db = getDb();
-    let supplierName = "PackPro"; let quantity = 1000; let targetUnitPaise = 1390; let runId: string | null = null;
+    let supplierName = "PackPro"; let quantity = 1000; let targetUnitPaise = 1390; let pooledTotalQty = 5000; let runId: string | null = null;
     if (parsed.data.approvalId) {
       const [approval] = await db.select().from(agentApprovals).where(and(eq(agentApprovals.id, parsed.data.approvalId), eq(agentApprovals.workspaceId, ctx.activeWorkspace.id))).limit(1);
       if (!approval) throw new AppError(404, "NOT_FOUND", "Approval not found in this workspace.");
       if (parsed.data.purpose === "po_summary" && approval.status !== "approved") throw new AppError(409, "CONFLICT", "PO draft needs owner approval first.");
       const [run] = await db.select().from(agentRuns).where(and(eq(agentRuns.id, approval.runId), eq(agentRuns.workspaceId, ctx.activeWorkspace.id))).limit(1);
       if (!run) throw new AppError(404, "NOT_FOUND", "Agent run not found.");
-      runId = run.id; quantity = run.quantity;
+      runId = run.id; quantity = run.quantity; pooledTotalQty = run.poolUnits;
       if (parsed.data.purpose === "trap_decline") { supplierName = "Shree Packaging"; targetUnitPaise = 1540; }
       else { supplierName = run.bestSupplier; targetUnitPaise = run.bestLandedPaise; }
     }
-    const draft = buildSupplierDraft({ supplierName, isSimulated: true, channel: parsed.data.channel, purpose: parsed.data.purpose, language: parsed.data.language, itemName: "food-grade jars", quantity, targetUnitPaise, pooledTotalQty: 5000 });
+    const draft = buildSupplierDraft({ supplierName, isSimulated: true, channel: parsed.data.channel, purpose: parsed.data.purpose, language: parsed.data.language, itemName: "food-grade jars", quantity, targetUnitPaise, pooledTotalQty });
     const id = `adraft-${crypto.randomUUID()}`;
     await db.insert(agentSupplierDrafts).values({ id, workspaceId: ctx.activeWorkspace.id, approvalId: parsed.data.approvalId ?? null, runId, supplierName: draft.supplierName, channel: draft.channel, purpose: draft.purpose, language: draft.language, subject: draft.subject, bodyText: draft.bodyText, status: draft.status, autoSent: false, simulated: true });
     await writeAuditEvent({ workspaceId: ctx.activeWorkspace.id, actorUserId: ctx.user.id, actorType: "agent", actorLabel: "Negotiator", action: "agent.supplier_draft_created", severity: "info", entityType: "agent_supplier_draft", entityId: id, requestId, ipHash: getClientIpHash(request), payload: { purpose: draft.purpose, supplierName, autoSent: false, simulated: true } });

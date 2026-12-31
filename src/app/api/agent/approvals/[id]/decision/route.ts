@@ -31,14 +31,22 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!run) throw new AppError(404, "NOT_FOUND", "Agent run not found.");
     const desired = parsed.data.decision === "approve" ? "approved" : "rejected";
     if (approval.status !== "pending" && approval.status !== desired) throw new AppError(409, "CONFLICT", `Approval already ${approval.status}.`);
-    const firstDecision = approval.status === "pending";
-    if (firstDecision) {
-      await db.update(agentApprovals).set({ status: desired, decidedByUserId: ctx.user.id, decidedAt: new Date() }).where(and(eq(agentApprovals.id, approvalId), eq(agentApprovals.workspaceId, ctx.activeWorkspace.id), eq(agentApprovals.status, "pending")));
-      await db.update(agentRuns).set({ status: desired }).where(and(eq(agentRuns.id, run.id), eq(agentRuns.workspaceId, ctx.activeWorkspace.id)));
+    if (desired === "approved" && run.bestLandedPaise > run.ceilingPaise) {
+      throw new AppError(409, "CONFLICT", "Guard block: best price is above the confirmed ceiling.");
+    }
+    let firstDecision = false;
+    if (approval.status === "pending") {
+      const updated = await db.update(agentApprovals).set({ status: desired, decidedByUserId: ctx.user.id, decidedAt: new Date() }).where(and(eq(agentApprovals.id, approvalId), eq(agentApprovals.workspaceId, ctx.activeWorkspace.id), eq(agentApprovals.status, "pending"))).returning({ id: agentApprovals.id });
+      if (updated.length > 0) {
+        firstDecision = true;
+        await db.update(agentRuns).set({ status: desired }).where(and(eq(agentRuns.id, run.id), eq(agentRuns.workspaceId, ctx.activeWorkspace.id)));
+      } else {
+        const [latest] = await db.select({ status: agentApprovals.status }).from(agentApprovals).where(and(eq(agentApprovals.id, approvalId), eq(agentApprovals.workspaceId, ctx.activeWorkspace.id))).limit(1);
+        if (latest && latest.status !== desired) throw new AppError(409, "CONFLICT", `Approval already ${latest.status}.`);
+      }
     }
     let purchaseOrder = null; let growthRecord = null;
     if (desired === "approved") {
-      if (run.bestLandedPaise > run.ceilingPaise) throw new AppError(409, "CONFLICT", "Guard block: best price is above the confirmed ceiling.");
       const poNumber = `VS-SIM-${approvalId.replace(/[^a-zA-Z0-9]/g, "").slice(-10).toUpperCase()}`;
       await db.insert(agentPurchaseOrders).values({ id: `apo-${crypto.randomUUID()}`, workspaceId: ctx.activeWorkspace.id, approvalId, runId: run.id, poNumber, supplierName: run.bestSupplier, itemLabel: "Food-grade jars", quantity: run.quantity, landedPaise: run.bestLandedPaise, totalPaise: orderTotalPaise(run.bestLandedPaise, run.quantity), savingPaise: run.savingPaise, status: "issued_simulated", simulated: true }).onConflictDoNothing();
       await db.insert(agentGrowthRecords).values({ id: `agrow-${crypto.randomUUID()}`, workspaceId: ctx.activeWorkspace.id, approvalId, runId: run.id, savingPaise: run.savingPaise, stockOutAvoided: true, recordLabel: "Simulated pooled order saved money and avoided a stock-out; record ready for SHG or bank review.", simulated: true }).onConflictDoNothing();

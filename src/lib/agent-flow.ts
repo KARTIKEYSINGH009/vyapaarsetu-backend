@@ -22,7 +22,10 @@ const StorySchema = z.object({
 });
 
 function parseNumber(text: string): number | null {
-  const m = text.replace(/,/g, "").match(/\b(\d{2,6})\b/);
+  const cleaned = text.replace(/,/g, "");
+  const nearUnit = cleaned.match(/\b(\d{1,6})\s*(?:food-grade\s+|glass\s+)?(?:jars?|units?|dabbas?|pieces?|bottles?|जार|यूनिट|डिब्ब[ेा]?)\b/i);
+  if (nearUnit) return Number(nearUnit[1]);
+  const m = cleaned.match(/\b(\d{2,6})\b/);
   return m ? Number(m[1]) : null;
 }
 export function extractStoryDeterministic(story: string): StoryMemory {
@@ -108,15 +111,24 @@ export function runSpecialists(memory: StoryMemory) {
   const guard = step("Guard", "Blocks hidden charges and unsafe commitments", () => {
     const trap = quotes.find((q) => q.supplier === "Shree Packaging")!;
     const injection = screenSupplierMessage(INJECTION_MESSAGE);
-    return { value: { trap, injection }, detail: `Shree Packaging ${formatRupees(trap.landedPaise)} blocked above ${formatRupees(ceilingPaise)} ceiling. Injection message screened: ${injection.blocked ? "blocked" : "passed"}.` };
+    const trapNote = trap.blocked
+      ? `Shree Packaging ${formatRupees(trap.landedPaise)} blocked above ${formatRupees(ceilingPaise)} ceiling.`
+      : `Shree Packaging ${formatRupees(trap.landedPaise)} is within ${formatRupees(ceilingPaise)} ceiling (hidden freight still disclosed).`;
+    return { value: { trap, injection }, detail: `${trapNote} Injection message screened: ${injection.blocked ? "blocked" : "passed"}.` };
   });
   const best = step("Benchmark", "Checks price against ceiling and history", () => {
     const eligible = quotes.filter((q) => !q.blocked && (!q.pooledOnly || pool.totalUnits >= q.minQuantity));
     const value = eligible.sort((a, b) => a.landedPaise - b.landedPaise)[0];
+    if (!value) {
+      throw new Error(`No simulated supplier quote fits within the ${formatRupees(ceilingPaise)} per-jar ceiling.`);
+    }
     return { value, detail: `Best safe landed price ${formatRupees(value.landedPaise)} from ${value.supplier}; solo JarWala ${formatRupees(1460)}.` };
   });
   const saving = savingVsCeiling(ceilingPaise, best.landedPaise, quantity);
   const totalPaise = orderTotalPaise(best.landedPaise, quantity);
-  const hindiSummary = `Didi, pehle wale supplier ka total ${formatRupees(1540)} per jar padega, isliye Guard ne rok diya. Pool ke saath ${best.supplier} se ${formatRupees(best.landedPaise)} per jar milega. Kul ${formatWholeRupees(totalPaise)} lagega aur ${formatWholeRupees(saving.totalPaise)} bachega. Kya main order pakka karoon?`;
+  const shreeNote = guard.trap.blocked
+    ? `Didi, pehle wale supplier ka total ${formatRupees(guard.trap.landedPaise)} per jar padega, isliye Guard ne rok diya.`
+    : `Didi, pehle wale supplier ka total ${formatRupees(guard.trap.landedPaise)} per jar hai (chhupa hua kiraya milakar).`;
+  const hindiSummary = `${shreeNote} Pool ke saath ${best.supplier} se ${formatRupees(best.landedPaise)} per jar milega. Kul ${formatWholeRupees(totalPaise)} lagega aur ${formatWholeRupees(saving.totalPaise)} bachega. Kya main order pakka karoon?`;
   return { quotes, trace, pool, guard, best, saving, totalPaise, hindiSummary, simulated: true as const };
 }
