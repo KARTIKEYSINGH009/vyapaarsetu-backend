@@ -24,3 +24,25 @@ test("six specialists honest deterministic trace and canonical maths", () => {
   assert.equal(result.pool.totalUnits, 5000);
   assert.match(result.hindiSummary, /₹1,100/);
 });
+
+test("price-before-quantity extraction keeps quantity tied to unit noun", () => {
+  const memory = extractStoryDeterministic("Under ₹15 I need 1,000 glass jars.");
+  assert.equal(memory.quantity, 1000);
+  assert.equal(memory.ceilingPaise, 1500);
+});
+
+test("higher ceiling does not falsely report Shree Packaging as blocked", () => {
+  const result = runSpecialists(extractStoryDeterministic("1000 jars under ₹16"));
+  const shree = result.quotes.find((q) => q.supplier === "Shree Packaging");
+  assert.equal(shree?.blocked, false);
+  const guardTrace = result.trace.find((t) => t.agent === "Guard");
+  assert.doesNotMatch(guardTrace?.detail ?? "", /blocked above/);
+  assert.doesNotMatch(result.hindiSummary, /Guard ne rok diya/);
+});
+
+test("ceiling below cheapest simulated offer fails cleanly instead of crashing", () => {
+  assert.throws(
+    () => runSpecialists(extractStoryDeterministic("1000 jars under ₹12")),
+    /No simulated supplier quote fits within/,
+  );
+});
