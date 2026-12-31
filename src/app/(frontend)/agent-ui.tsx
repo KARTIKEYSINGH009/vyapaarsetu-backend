@@ -23,7 +23,7 @@ export const COPY = {
     heroA: 'Tell your story once.',
     heroB: 'Your team does the rest.',
     heroSub: 'One personal agent for your whole business. Nothing is ordered without your yes.',
-    judgeHeroSub: 'A read-only tour of Sunita’s order. Nothing here is saved or sent.',
+    judgeHeroSub: 'Your workspace, exactly as signed in. First you tell your story — then your team works.',
     step1: 'Your story',
     storyQ: 'What do you sell? What do you need?',
     speak: 'Speak',
@@ -63,23 +63,19 @@ export const COPY = {
     reminder: 'Reminder',
     growth: 'Saved so far',
     waking: 'Waking your team…',
-    judgeNote: 'Read-only tour — in Sunita’s workspace, only her yes moves an order.',
+    judgeNote: 'Only your yes moves an order.',
     signIn: 'Sign in',
     dashboard: 'Dashboard',
     judgeDemo: 'Judge demo',
-    summary: (
-      best: string,
-      nums?: { ceilingPaise: number; unitPaise: number; totalPaise: number; savingPaise: number; shreeBlocked?: boolean },
-    ) => {
-      const ceiling = rupees(nums?.ceilingPaise ?? 1500)
-      const unit = rupees(nums?.unitPaise ?? 1390)
-      const total = whole(nums?.totalPaise ?? 1390000)
-      const saved = whole(nums?.savingPaise ?? 110000)
-      const shreeBlocked = nums?.shreeBlocked ?? true
-      const lead = shreeBlocked
-        ? `Guard stopped Shree Packaging at ₹15.40 — above your ${ceiling} limit.`
-        : `Shree Packaging came to ₹15.40 with hidden freight (within your ${ceiling} limit).`
-      return `${lead} With the pool, ${best} gives ${unit} per jar. Total ${total}, and you save ${saved}. Shall I place the order?`
+    summary: (best: string, v?: { savingPaise?: number; totalPaise?: number; unitPaise?: number; ceilingPaise?: number; shreeBlocked?: boolean }) => {
+      const saving = whole(v?.savingPaise ?? 110000)
+      const total = whole(v?.totalPaise ?? 1390000)
+      const unit = rupees(v?.unitPaise ?? 1390)
+      const ceiling = rupees(v?.ceilingPaise ?? 1500)
+      const lead = v?.shreeBlocked === false
+        ? `Shree Packaging at ₹15.40 is within your ${ceiling} limit, so Guard did not block it.`
+        : `Guard stopped Shree Packaging at ₹15.40 — above your ${ceiling} limit.`
+      return `${lead} With the pool, ${best} gives ${unit} per jar. Total ${total}, and you save ${saving}. Shall I place the order?`
     },
   },
   hi: {
@@ -87,7 +83,7 @@ export const COPY = {
     heroA: 'अपनी कहानी एक बार बताइए।',
     heroB: 'बाकी काम आपकी टीम करेगी।',
     heroSub: 'आपके पूरे व्यापार के लिए एक पर्सनल एजेंट। आपकी हाँ के बिना कोई ऑर्डर नहीं।',
-    judgeHeroSub: 'सुनीता के ऑर्डर की झलक। यहाँ कुछ भी सेव या भेजा नहीं जाता।',
+    judgeHeroSub: 'आपका वर्कस्पेस, बिल्कुल साइन-इन जैसा। पहले आपकी कहानी — फिर आपकी टीम काम पर।',
     step1: 'आपकी कहानी',
     storyQ: 'आप क्या बेचती हैं? आपको क्या चाहिए?',
     speak: 'बोलिए',
@@ -127,7 +123,7 @@ export const COPY = {
     reminder: 'याद दिलाना',
     growth: 'अब तक की बचत',
     waking: 'आपकी टीम जाग रही है…',
-    judgeNote: 'सिर्फ़ देखने के लिए — सुनीता के वर्कस्पेस में सिर्फ़ उनकी हाँ से ऑर्डर चलता है।',
+    judgeNote: 'सिर्फ़ आपकी हाँ से ऑर्डर चलता है।',
     signIn: 'साइन इन',
     dashboard: 'डैशबोर्ड',
     judgeDemo: 'जज डेमो',
@@ -283,11 +279,6 @@ export type Trace = { agent: string; job: string; detail: string }
 export function Quotes({ lang, quotes, pool }: { lang: Lang; quotes: Quote[]; pool?: { founderCount: number; totalUnits: number } }) {
   const t = COPY[lang]
   const ordered = [...quotes].sort((a, b) => Number(a.blocked) - Number(b.blocked) || a.landedPaise - b.landedPaise)
-  const pooledLabel = pool
-    ? lang === 'hi'
-      ? `पूल · ${pool.founderCount} संस्थापक, ${pool.totalUnits.toLocaleString('en-IN')} जार`
-      : `Pooled · ${pool.founderCount} founders, ${pool.totalUnits.toLocaleString('en-IN')} jars`
-    : t.pooled
   return (
     <div className="grid gap-10 sm:grid-cols-3 sm:gap-6">
       {ordered.map((q) => (
@@ -306,7 +297,13 @@ export function Quotes({ lang, quotes, pool }: { lang: Lang; quotes: Quote[]; po
           <p className="mt-3 !text-[15px] !text-[#c9c6bf]">
             {q.blocked
               ? `${t.claimed} ${rupees(q.claimedLandedPaise || 0)}`
-              : q.pooledOnly ? pooledLabel : t.solo}
+              : q.pooledOnly
+                ? pool
+                  ? lang === 'hi'
+                    ? `पूल · ${pool.founderCount} संस्थापक, ${pool.totalUnits.toLocaleString('en-IN')} जार`
+                    : `Pooled · ${pool.founderCount} founders, ${pool.totalUnits.toLocaleString('en-IN')} jars`
+                  : t.pooled
+                : t.solo}
           </p>
         </div>
       ))}
@@ -338,9 +335,10 @@ export function TraceList({ lang, trace }: { lang: Lang; trace: Trace[] }) {
 }
 
 export function Decision({
-  lang, summary, onListen, savingPaise = 110000, totalPaise = 1390000, unitPaise = 1390, children,
+  lang, summary, onListen, children, savingPaise = 110000, totalPaise = 1390000, unitPaise = 1390,
 }: {
-  lang: Lang; summary: string; onListen: () => void; savingPaise?: number; totalPaise?: number; unitPaise?: number; children?: React.ReactNode
+  lang: Lang; summary: string; onListen: () => void; children?: React.ReactNode
+  savingPaise?: number; totalPaise?: number; unitPaise?: number
 }) {
   const t = COPY[lang]
   return (
