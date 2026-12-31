@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Copy, X } from 'lucide-react'
 import { api } from '../request'
-import { COPY, Decision, Hero, Loading, Quotes, Shell, StepCard, TraceList, whole, type Lang } from '../agent-ui'
+import { COPY, Decision, Hero, Loading, Quotes, Shell, StepCard, TraceList, whole, type AgentStatus, type Lang } from '../agent-ui'
 import TinyAsrVoice from '../tinyasr-voice'
 
 type Proposal = { id: string; label: string; displayValue: string }
@@ -42,6 +42,13 @@ export default function AgentFlow() {
       .catch(() => location.replace('/login'))
   }, [])
 
+  function editStory(v: string) {
+    setStory(v)
+    // Editing the story invalidates any confirmed memory/run built from it.
+    if (storyId || proposals.length || confirmed || run) {
+      setStoryId(''); setProposals([]); setConfirmed(false); setRun(null); setDecision(null); setDraft(null)
+    }
+  }
   function switchLang(l: Lang) {
     setLang(l)
     if (story === STORY.en || story === STORY.hi) setStory(STORY[l])
@@ -57,28 +64,16 @@ export default function AgentFlow() {
     if (listening) { recognition.current?.abort(); return }
     const input = new Recognition(); recognition.current = input
     input.lang = tag || (lang === 'hi' ? 'hi-IN' : 'en-IN'); input.interimResults = false
-    input.onresult = (e: any) => setStory(e.results[0][0].transcript)
+    input.onresult = (e: any) => editStory(e.results[0][0].transcript)
     input.onerror = () => { setListening(false); setError(lang === 'en' ? 'Could not hear you. Try again, or type.' : 'सुनाई नहीं दिया। फिर कोशिश कीजिए, या लिखिए।') }
     input.onend = () => setListening(false)
     setError(''); setListening(true)
     try { input.start() } catch { setListening(false) }
   }
-  function runSummary() {
-    if (!run) return ''
-    if (lang === 'hi') return run.hindiSummary
-    const shreeBlocked = Boolean(run.quotes?.find((q: any) => q.supplier === 'Shree Packaging')?.blocked)
-    return COPY.en.summary(run.best.supplier, {
-      ceilingPaise: run.memory?.ceilingPaise ?? 1500,
-      unitPaise: run.best.landedPaise,
-      totalPaise: run.totalPaise,
-      savingPaise: run.savingPaise,
-      shreeBlocked,
-    })
-  }
   function listen() {
     if (!run || !('speechSynthesis' in window)) return
     window.speechSynthesis.cancel()
-    const text = runSummary()
+    const text = lang === 'hi' ? run.hindiSummary : COPY.en.summary(run.best.supplier, { savingPaise: run.savingPaise, totalPaise: run.totalPaise, unitPaise: run.best.landedPaise, ceilingPaise: run.memory?.ceilingPaise, shreeBlocked: run.quotes?.find((q: any) => q.supplier === 'Shree Packaging')?.blocked })
     const u = new SpeechSynthesisUtterance(text)
     u.lang = lang === 'hi' ? 'hi-IN' : 'en-IN'; u.rate = 0.94
     const v = window.speechSynthesis.getVoices().find((x) => x.lang.toLowerCase().startsWith(u.lang.slice(0, 2)))
@@ -99,16 +94,11 @@ export default function AgentFlow() {
       <StepCard n={1} title={t.step1}>
         <label className="block text-[17px] font-medium" htmlFor="story">{t.storyQ}</label>
         <textarea
-          id="story" value={story} onChange={(e) => {
-            setStory(e.target.value)
-            if (storyId || proposals.length > 0 || confirmed || run) {
-              setStoryId(''); setProposals([]); setConfirmed(false); setRun(null); setDecision(null); setDraft(null)
-            }
-          }} rows={3}
+          id="story" value={story} onChange={(e) => editStory(e.target.value)} rows={3}
           className="mt-4 w-full rounded-[24px] border border-[#191815]/25 bg-white p-6 text-[19px] leading-relaxed tracking-[-0.02em] outline-none focus:border-[#fa4e23]"
         />
         <div className="mt-5">
-          <TinyAsrVoice lang={lang} onTranscript={setStory} onFallback={(tag) => voice(tag)} />
+          <TinyAsrVoice lang={lang} onTranscript={editStory} onFallback={(tag) => voice(tag)} />
           {listening && <p className="mt-2 !text-[14px] text-stone-500">{t.listening}</p>}
         </div>
         <div className="mt-4 flex flex-wrap gap-3">
@@ -151,7 +141,11 @@ export default function AgentFlow() {
         )}
       </StepCard>
 
-      <StepCard n={2} title={t.step2} dark>
+      <StepCard
+        n={2} title={t.step2} dark lang={lang}
+        agentStatuses={(['Lead', 'Sourcing', 'Negotiator', 'Pooling', 'Guard', 'Benchmark'] as const).map((): AgentStatus =>
+          run ? 'done' : busy === 'run' ? 'working' : confirmed ? 'ready' : 'waiting')}
+      >
         {!run ? (
           <>
             <p className="!text-[19px] !text-[#c9c6bf]">{t.runHint}</p>
@@ -166,14 +160,7 @@ export default function AgentFlow() {
         ) : (
           <>
             <Quotes lang={lang} quotes={run.quotes} pool={run.pool} />
-            <Decision
-              lang={lang}
-              summary={runSummary()}
-              savingPaise={run.savingPaise}
-              totalPaise={run.totalPaise}
-              unitPaise={run.best.landedPaise}
-              onListen={listen}
-            >
+            <Decision lang={lang} savingPaise={run.savingPaise} totalPaise={run.totalPaise} unitPaise={run.best.landedPaise} summary={lang === 'hi' ? run.hindiSummary : COPY.en.summary(run.best.supplier, { savingPaise: run.savingPaise, totalPaise: run.totalPaise, unitPaise: run.best.landedPaise, ceilingPaise: run.memory?.ceilingPaise, shreeBlocked: run.quotes?.find((q: any) => q.supplier === 'Shree Packaging')?.blocked })} onListen={listen}>
               {!decision ? (
                 <div className="mt-5 flex flex-wrap gap-3">
                   <button disabled={!!busy} className="btn orange flex-1"
