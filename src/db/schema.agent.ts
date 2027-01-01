@@ -115,3 +115,17 @@ export const agentStockItems = pgTable("agent_stock_items", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 }, (t) => [uniqueIndex("agent_stock_ws_sku_uq").on(t.workspaceId, t.itemSku)]);
+
+/** Chat-first workspace threads. Bounded history idea adapted from Dhyey
+ *  Patel's VyapaarSetu repo chat-state validation. */
+export const agentWorkspaceChats = pgTable("agent_workspace_chats", {
+  id: text("id").primaryKey(),
+  workspaceId: text("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  title: text("title").notNull().default("New chat"),
+  agentIndex: integer("agent_index").notNull().default(2),
+  pinned: boolean("pinned").notNull().default(false),
+  turns: jsonb("turns").$type<{ q: string; a: string; i: number }[]>().notNull().default([]),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [index("agent_chats_ws_updated_idx").on(t.workspaceId, t.updatedAt)]);

@@ -271,6 +271,13 @@ const AGENT_DDL: string[] = [
     simulated boolean NOT NULL DEFAULT true, created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now())`,
   `CREATE UNIQUE INDEX IF NOT EXISTS agent_stock_ws_sku_uq ON agent_stock_items (workspace_id, item_sku)`,
+  `CREATE TABLE IF NOT EXISTS agent_workspace_chats (
+    id text PRIMARY KEY, workspace_id text NOT NULL REFERENCES workspaces(id) ON DELETE cascade,
+    user_id text NOT NULL REFERENCES users(id) ON DELETE cascade,
+    title text NOT NULL DEFAULT 'New chat', agent_index integer NOT NULL DEFAULT 2,
+    pinned boolean NOT NULL DEFAULT false, turns jsonb NOT NULL DEFAULT '[]'::jsonb,
+    created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())`,
+  `CREATE INDEX IF NOT EXISTS agent_chats_ws_updated_idx ON agent_workspace_chats (workspace_id, updated_at)`,
 ];
 
 let initialised: Promise<void> | null = null;
