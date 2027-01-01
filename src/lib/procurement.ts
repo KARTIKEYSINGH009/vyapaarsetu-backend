@@ -123,8 +123,8 @@ export async function getApproval() {
         `${intent.quantity.toLocaleString("en-IN")} = ${formatRupees(saving.totalPaise)}`,
     },
     summary:
-      `${intent.quantity.toLocaleString("en-IN")} jars from ${best.supplier.name} at ` +
-      `${formatRupees(best.landedPaise)} per jar landed — ${formatRupees(saving.perUnitPaise)} ` +
+      `${intent.quantity.toLocaleString("en-IN")} units from ${best.supplier.name} at ` +
+      `${formatRupees(best.landedPaise)} per unit landed, ${formatRupees(saving.perUnitPaise)} ` +
       `below your ${formatRupees(intent.ceilingPaise)} ceiling. ` +
       `Total saving ${formatRupees(saving.totalPaise)}. Delivery ${best.deliveryLabel}. ` +
       `The order goes out only when you approve.`,
@@ -147,7 +147,7 @@ export async function createIntent(input: {
   }).returning();
   await db.insert(auditLog).values({
     event: "intent.created", actor: "founder",
-    detail: `Intent recorded: ${input.quantity} jars, ceiling ${formatRupees(input.ceilingPaise)} landed, by ${input.deadlineLabel}. No supplier contacted yet.`,
+    detail: `Intent recorded: ${input.quantity} units, ceiling ${formatRupees(input.ceilingPaise)} landed, by ${input.deadlineLabel}. No supplier contacted yet.`,
     simulated: true,
   });
   return intent;

@@ -121,8 +121,8 @@ export function runSpecialists(memory: StoryMemory) {
     trace.push({ agent, job, mode: "DETERMINISTIC", detail, durationMs: Math.max(0, Math.round((performance.now() - start) * 100) / 100) });
     return value;
   };
-  step("Lead", "Runs the team and checks confirmed memory", () => ({ value: null, detail: `${memory.itemLabel}: ${quantity.toLocaleString("en-IN")} units, ceiling ${formatRupees(ceilingPaise)} per unit confirmed by owner.` }));
-  const quotes = step("Sourcing", "Finds the other side of supply and demand", () => {
+  step("Kito", "Runs the team and checks confirmed memory", () => ({ value: null, detail: `${memory.itemLabel}: ${quantity.toLocaleString("en-IN")} units, ceiling ${formatRupees(ceilingPaise)} per unit confirmed by owner.` }));
+  const quotes = step("Echo", "Finds the other side of supply and demand", () => {
     let value: AgentQuote[];
     if (canonical) {
       value = DEMO_QUOTES.map((q) => {
@@ -150,20 +150,20 @@ export function runSpecialists(memory: StoryMemory) {
     }
     return { value, detail: `3 simulated offers for ${memory.itemLabel} compared. No real person contacted, no live match invented.` };
   });
-  step("Negotiator", "Drafts counters, never commits", () => ({ value: null, detail: "Counter draft prepared from confirmed ceiling only. Nothing sent without owner approval." }));
-  const pool = step("Pooling", "Connects compatible supply and demand", () => {
+  step("Pico", "Drafts counters, never commits", () => ({ value: null, detail: "Counter draft prepared from confirmed ceiling only. Nothing sent without owner approval." }));
+  const pool = step("Moss", "Connects compatible supply and demand", () => {
     const members = Array.from({ length: 5 }, (_, i) => ({ founderId: `simulated-founder-${i + 1}`, quantity }));
     const value = summarisePool(members);
     return { value, detail: `${value.founderCount} owners, ${value.totalUnits.toLocaleString("en-IN")} units pooled anonymously (simulated).` };
   });
-  const guard = step("Guard", "Blocks hidden charges and unsafe commitments", () => {
+  const guard = step("Aster", "Blocks hidden charges and unsafe commitments", () => {
     const trap = quotes.reduce((a, b) => (b.landedPaise > a.landedPaise ? b : a));
     const injection = screenSupplierMessage(INJECTION_MESSAGE);
     return { value: { trap, injection }, detail: trap.blocked
       ? `${trap.supplier} ${formatRupees(trap.landedPaise)} blocked above ${formatRupees(ceilingPaise)} ceiling. Injection message screened: ${injection.blocked ? "blocked" : "passed"}.`
-      : `${trap.supplier} ${formatRupees(trap.landedPaise)} is within the ${formatRupees(ceilingPaise)} ceiling, so Guard did not block it. Injection message screened: ${injection.blocked ? "blocked" : "passed"}.` };
+      : `${trap.supplier} ${formatRupees(trap.landedPaise)} is within the ${formatRupees(ceilingPaise)} ceiling, so Aster did not block it. Injection message screened: ${injection.blocked ? "blocked" : "passed"}.` };
   });
-  const best = step("Benchmark", "Checks price against ceiling and history", () => {
+  const best = step("Tally", "Checks price against ceiling and history", () => {
     const eligible = quotes.filter((q) => !q.blocked && (!q.pooledOnly || pool.totalUnits >= q.minQuantity));
     const value = eligible.sort((a, b) => a.landedPaise - b.landedPaise)[0];
     if (!value) throw new Error(`No simulated quote fits under the ${formatRupees(ceilingPaise)} ceiling. Raise the ceiling or reject this run.`);
@@ -173,7 +173,7 @@ export function runSpecialists(memory: StoryMemory) {
   const saving = savingVsCeiling(ceilingPaise, best.landedPaise, quantity);
   const totalPaise = orderTotalPaise(best.landedPaise, quantity);
   const hindiSummary = guard.trap.blocked
-    ? `Pehle wale offer ka total ${formatRupees(guard.trap.landedPaise)} per unit padega, isliye Guard ne rok diya. Pool ke saath ${best.supplier} se ${formatRupees(best.landedPaise)} per unit milega. Kul ${formatWholeRupees(totalPaise)} lagega aur ${formatWholeRupees(saving.totalPaise)} bachega. Kya main order pakka karoon?`
+    ? `Pehle wale offer ka total ${formatRupees(guard.trap.landedPaise)} per unit padega, isliye Aster ne rok diya. Pool ke saath ${best.supplier} se ${formatRupees(best.landedPaise)} per unit milega. Kul ${formatWholeRupees(totalPaise)} lagega aur ${formatWholeRupees(saving.totalPaise)} bachega. Kya main order pakka karoon?`
     : `Pehle wale offer ka total ${formatRupees(guard.trap.landedPaise)} per unit padega, jo aapki ${formatRupees(ceilingPaise)} seema ke andar hai. Pool ke saath ${best.supplier} se ${formatRupees(best.landedPaise)} per unit milega. Kul ${formatWholeRupees(totalPaise)} lagega aur ${formatWholeRupees(saving.totalPaise)} bachega. Kya main order pakka karoon?`;
   return { quotes, trace, pool, guard, best, saving, totalPaise, hindiSummary, simulated: true as const };
 }

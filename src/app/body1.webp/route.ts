@@ -1,10 +1,10 @@
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-// Mascot binary lives in the public frontend repo (snapshot pushes are
-// text-only); stream the identical file so git-source deploys keep mascots.
+// Exact cute-agent binary from Dhyey Patel's VyapaarSetu repo (snapshot
+// pushes are text-only); stream it so git-source deploys keep the agents.
 export async function GET() {
   const upstream = await fetch(
-    "https://raw.githubusercontent.com/KARTIKEYSINGH009/vyapaarsetu-frontend/main/public/body1.webp",
+    "https://raw.githubusercontent.com/DhyeyPatel007/vyapaarsetu/main/public/body1.webp",
     { cache: "no-store" }
   );
   if (!upstream.ok) return new Response("Not found", { status: 404 });

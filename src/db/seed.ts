@@ -1,5 +1,6 @@
 /**
- * Idempotent seed for the simulated demo network.
+ * Idempotent seed for the simulated demo network (explicit labelled example
+ * dataset only, never a default business).
  * Local: run after `npm run db:push` via `npm run db:seed`.
  * Production: ensureInitialised() (src/db/init.ts) calls seedDatabase()
  * after creating tables, since the Neon secret lives only in Vercel.

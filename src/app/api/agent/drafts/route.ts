@@ -12,7 +12,7 @@ import { assertSameOrigin, getClientIpHash, getRequestId, safeReadJson } from "@
 import { buildSupplierDraft } from "@/lib/supplier-drafts";
 export const runtime = "nodejs"; export const dynamic = "force-dynamic";
 const Body = z.object({
-  approvalId: z.string().trim().min(1).max(100).optional(),
+  approvalId: z.string().trim().min(1).max(100),
   purpose: z.enum(["rfq", "pool_join", "trap_decline", "po_summary"]).default("po_summary"),
   channel: z.enum(["whatsapp", "email"]).default("whatsapp"),
   language: z.enum(["hi", "en"]).default("hi"),
@@ -26,20 +26,24 @@ export async function POST(request: Request) {
     const parsed = Body.safeParse(await safeReadJson(request, 4 * 1024));
     if (!parsed.success) throw new AppError(400, "VALIDATION_ERROR", "Invalid draft request.");
     const db = getDb();
-    let supplierName = "PackPro"; let quantity = 1000; let targetUnitPaise = 1390; let pooledTotalQty = 5000; let runId: string | null = null;
-    if (parsed.data.approvalId) {
-      const [approval] = await db.select().from(agentApprovals).where(and(eq(agentApprovals.id, parsed.data.approvalId), eq(agentApprovals.workspaceId, ctx.activeWorkspace.id))).limit(1);
-      if (!approval) throw new AppError(404, "NOT_FOUND", "Approval not found in this workspace.");
-      if (parsed.data.purpose === "po_summary" && approval.status !== "approved") throw new AppError(409, "CONFLICT", "PO draft needs owner approval first.");
-      const [run] = await db.select().from(agentRuns).where(and(eq(agentRuns.id, approval.runId), eq(agentRuns.workspaceId, ctx.activeWorkspace.id))).limit(1);
-      if (!run) throw new AppError(404, "NOT_FOUND", "Agent run not found.");
-      runId = run.id; quantity = run.quantity; pooledTotalQty = run.poolUnits;
-      if (parsed.data.purpose === "trap_decline") { supplierName = "Shree Packaging"; targetUnitPaise = 1540; }
-      else { supplierName = run.bestSupplier; targetUnitPaise = run.bestLandedPaise; }
+    // No invented defaults: a draft is built only from the owner's actual run.
+    const [approval] = await db.select().from(agentApprovals).where(and(eq(agentApprovals.id, parsed.data.approvalId), eq(agentApprovals.workspaceId, ctx.activeWorkspace.id))).limit(1);
+    if (!approval) throw new AppError(404, "NOT_FOUND", "Approval not found in this workspace.");
+    if (parsed.data.purpose === "po_summary" && approval.status !== "approved") throw new AppError(409, "CONFLICT", "PO draft needs owner approval first.");
+    const [run] = await db.select().from(agentRuns).where(and(eq(agentRuns.id, approval.runId), eq(agentRuns.workspaceId, ctx.activeWorkspace.id))).limit(1);
+    if (!run) throw new AppError(404, "NOT_FOUND", "Agent run not found.");
+    const runId = run.id; const quantity = run.quantity; const pooledTotalQty = run.poolUnits;
+    const quotes = Array.isArray(run.quotes) ? run.quotes as { supplier?: string; itemLabel?: string; landedPaise?: number; blocked?: boolean }[] : [];
+    const itemName = quotes.find((q) => q.itemLabel)?.itemLabel || "your item";
+    let supplierName = run.bestSupplier; let targetUnitPaise = run.bestLandedPaise;
+    if (parsed.data.purpose === "trap_decline") {
+      const trap = quotes.find((q) => q.blocked);
+      if (!trap?.supplier) throw new AppError(409, "CONFLICT", "No blocked quote in this run to decline.");
+      supplierName = trap.supplier; targetUnitPaise = trap.landedPaise ?? run.ceilingPaise;
     }
-    const draft = buildSupplierDraft({ supplierName, isSimulated: true, channel: parsed.data.channel, purpose: parsed.data.purpose, language: parsed.data.language, itemName: "food-grade jars", quantity, targetUnitPaise, pooledTotalQty });
+    const draft = buildSupplierDraft({ supplierName, isSimulated: true, channel: parsed.data.channel, purpose: parsed.data.purpose, language: parsed.data.language, itemName, quantity, targetUnitPaise, pooledTotalQty });
     const id = `adraft-${crypto.randomUUID()}`;
-    await db.insert(agentSupplierDrafts).values({ id, workspaceId: ctx.activeWorkspace.id, approvalId: parsed.data.approvalId ?? null, runId, supplierName: draft.supplierName, channel: draft.channel, purpose: draft.purpose, language: draft.language, subject: draft.subject, bodyText: draft.bodyText, status: draft.status, autoSent: false, simulated: true });
+    await db.insert(agentSupplierDrafts).values({ id, workspaceId: ctx.activeWorkspace.id, approvalId: parsed.data.approvalId, runId, supplierName: draft.supplierName, channel: draft.channel, purpose: draft.purpose, language: draft.language, subject: draft.subject, bodyText: draft.bodyText, status: draft.status, autoSent: false, simulated: true });
     await writeAuditEvent({ workspaceId: ctx.activeWorkspace.id, actorUserId: ctx.user.id, actorType: "agent", actorLabel: "Negotiator", action: "agent.supplier_draft_created", severity: "info", entityType: "agent_supplier_draft", entityId: id, requestId, ipHash: getClientIpHash(request), payload: { purpose: draft.purpose, supplierName, autoSent: false, simulated: true } });
     return NextResponse.json({ draft: { id, ...draft }, simulated: true, requestId }, { status: 201, headers: { "x-request-id": requestId, "Cache-Control": "no-store" } });
   } catch (err) { return errorResponse(err, requestId); }

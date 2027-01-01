@@ -12,7 +12,7 @@ test("Hindi story extraction proposes canonical memory for confirmation", () => 
 
 test("six specialists honest deterministic trace and canonical maths", () => {
   const result = runSpecialists(extractStoryDeterministic("1000 jars below 15 rupaye"));
-  assert.deepEqual(result.trace.map((t) => t.agent), ["Lead", "Sourcing", "Negotiator", "Pooling", "Guard", "Benchmark"]);
+  assert.deepEqual(result.trace.map((t) => t.agent), ["Kito", "Echo", "Pico", "Moss", "Aster", "Tally"]);
   assert.ok(result.trace.every((t) => t.mode === "DETERMINISTIC" && t.durationMs >= 0));
   assert.equal(result.quotes.find((q) => q.supplier === "Shree Packaging")?.landedPaise, 1540);
   assert.equal(result.quotes.find((q) => q.supplier === "Shree Packaging")?.blocked, true);
@@ -31,12 +31,12 @@ test("price before quantity still parses the quantity", () => {
   assert.equal(memory.ceilingPaise, 1500);
 });
 
-test("ceiling at or above ₹15.40 does not falsely claim Guard blocked Shree", () => {
+test("ceiling at or above ₹15.40 does not falsely claim Aster blocked Shree", () => {
   const memory = { ...extractStoryDeterministic("1000 jars below 15 rupaye"), ceilingPaise: 1600 };
   const result = runSpecialists(memory);
   assert.equal(result.guard.trap.blocked, false);
-  assert.doesNotMatch(result.trace.find((t) => t.agent === "Guard")!.detail, /blocked above/);
-  assert.doesNotMatch(result.hindiSummary, /Guard ne rok diya/);
+  assert.doesNotMatch(result.trace.find((t) => t.agent === "Aster")!.detail, /blocked above/);
+  assert.doesNotMatch(result.hindiSummary, /Aster ne rok diya/);
 });
 
 test("unknown facts are asked, never invented", () => {

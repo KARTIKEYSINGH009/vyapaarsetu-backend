@@ -15,7 +15,7 @@ export async function GET(request: Request) {
     const ctx = await requireWorkspaceContext(request, { permission: "workspace:read" });
     const db = getDb();
     // Simulated stock seed, labelled, tenant-scoped; reminders compute from it plus real pending approvals.
-    await db.insert(agentStockItems).values({ id: `astock-${crypto.randomUUID()}`, workspaceId: ctx.activeWorkspace.id, itemSku: "food-grade-jars", itemName: "Food-grade jars (simulated stock)", onHandQty: 150, reorderAtQty: 300, dailyBurnQty: 30, simulated: true }).onConflictDoNothing();
+    await db.insert(agentStockItems).values({ id: `astock-${crypto.randomUUID()}`, workspaceId: ctx.activeWorkspace.id, itemSku: "simulated-stock", itemName: "Stock item (simulated)", onHandQty: 150, reorderAtQty: 300, dailyBurnQty: 30, simulated: true }).onConflictDoNothing();
     const stock = await db.select().from(agentStockItems).where(eq(agentStockItems.workspaceId, ctx.activeWorkspace.id));
     const pending = await db.select({ id: agentApprovals.id }).from(agentApprovals).where(and(eq(agentApprovals.workspaceId, ctx.activeWorkspace.id), eq(agentApprovals.status, "pending")));
     const reminders = buildProactiveReminders({ stock: stock.map((s) => ({ itemSku: s.itemSku, itemName: s.itemName, onHandQty: s.onHandQty, reorderAtQty: s.reorderAtQty, dailyBurnQty: s.dailyBurnQty })), pendingApprovals: pending.length, poolHoursLeft: 999, gstDueInDays: 999 });

@@ -1,5 +1,7 @@
 /**
- * Canonical simulated demo scenario, shared by the seed and the guard screen.
+ * EXPLICIT LABELLED EXAMPLE ONLY. Canonical simulated demo scenario, shared by
+ * the seed and the guard screen. Never a default for any real business: the
+ * generic path (agent-flow) adapts to whatever the owner actually entered.
  * Honest label: this supplier network is simulated for the GHCI demo.
  * Demo maths: ceiling ₹15.00, best ₹13.90, 1,000 jars, saving ₹1,100.
  */

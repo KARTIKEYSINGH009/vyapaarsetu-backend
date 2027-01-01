@@ -11,7 +11,8 @@ const Body = z.object({ quantity: z.number().int().positive().max(100000) });
 export async function POST(req: NextRequest) {
   try {
     const parsed = Body.safeParse(await req.json().catch(() => ({})));
-    const quantity = parsed.success ? parsed.data.quantity : 1000;
+    if (!parsed.success) return Response.json({ error: 'quantity is required' }, { status: 400 });
+    const quantity = parsed.data.quantity;
     await ensureInitialised();
     return NextResponse.json(await joinPool(quantity));
   } catch (err) {
