@@ -47,21 +47,20 @@ test("unknown facts are asked, never invented", () => {
   assert.throws(() => runSpecialists(memory), /will not invent quotes/);
 });
 
-test("non-jar businesses get coherent simulated offers, no jars", () => {
-  const cases: [string, string][] = [
-    ["I am a tailor. I need 200 units of fabric, under ₹300 each.", "Fabric"],
-    ["I sell sarees. I need 500 sarees below ₹800 each.", "Sarees"],
-    ["I make AI agents for small business. I need 20 clients under ₹5000 each.", "AI agents for small business"],
-    ["I run a marketplace. I need 100 sellers under ₹1000 each.", "Marketplace"],
-  ];
-  for (const [story, label] of cases) {
-    const memory = extractStoryDeterministic(story);
-    assert.equal(memory.itemLabel, label, story);
-    const result = runSpecialists(memory);
-    assert.ok(result.best.landedPaise < memory.ceilingPaise, story);
-    assert.equal(result.guard.trap.blocked, true, story);
-    assert.ok(result.quotes.every((q) => q.itemLabel === label && q.simulated), story);
-    assert.doesNotMatch(JSON.stringify(result.trace) + result.hindiSummary, /jar/i, story);
-    assert.equal(result.pool.totalUnits, memory.quantity * 5, story);
+test("seeded fabric quote is exact; unseeded trades refuse invented quotes and pools", () => {
+  const fabric = extractStoryDeterministic("I am a tailor. I need 500 units of fabric, under ₹120 each.");
+  const result = runSpecialists(fabric);
+  assert.equal(result.quotes.length, 1);
+  assert.equal(result.best.landedPaise, 11120);
+  assert.equal(result.saving.totalPaise, 440000);
+  assert.equal(result.pool.founderCount, 0);
+  assert.equal(result.pool.totalUnits, 500);
+  assert.doesNotMatch(JSON.stringify(result.trace) + result.hindiSummary, /jar|pool ke saath/i);
+  for (const story of [
+    "I sell sarees. I need 500 sarees below ₹800 each.",
+    "I make AI agents for small business. I need 20 clients under ₹5000 each.",
+    "I run a marketplace. I need 100 sellers under ₹1000 each.",
+  ]) {
+    assert.throws(() => runSpecialists(extractStoryDeterministic(story)), /will not invent partners or prices/, story);
   }
 });

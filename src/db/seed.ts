@@ -16,6 +16,8 @@ import {
 } from "./schema";
 import { DEMO, DEMO_SUPPLIERS, DEMO_QUOTES, DEMO_FOUNDERS, INJECTION_MESSAGE } from "../lib/demo-data";
 import { landedCostPaise } from "../lib/money";
+import { listingsNeeds, listingsOffers } from "./schema.agent";
+import { SEEDED_LISTINGS } from "../lib/bridge-matches";
 import { screenQuote, screenSupplierMessage } from "../lib/guard";
 
 export async function seedDatabase(
@@ -94,6 +96,29 @@ export async function seedDatabase(
       intentId: f.slug === "founder-you" ? intentId : null,
       item: DEMO.item, quantity: 1000, simulated: true,
     }).onConflictDoNothing();
+  }
+
+  // Business Bridge seeded listings: multi-trade, simulated, workspace-free.
+  for (const listing of SEEDED_LISTINGS) {
+    const values = {
+      id: listing.id, workspaceId: null, userId: null, ownerName: listing.ownerName,
+      title: listing.title, category: listing.category, description: listing.description,
+      keywords: listing.keywords, quantity: listing.quantity, minQuantity: listing.minQuantity,
+      unit: listing.unit, unitPaise: listing.unitPaise, location: listing.location,
+      remote: listing.remote, language: listing.language, status: "open",
+      simulated: true, sourceLabel: "SEEDED / SIMULATED", updatedAt: new Date(),
+    };
+    if (listing.side === "demand") {
+      await db.insert(listingsNeeds).values(values).onConflictDoUpdate({
+        target: listingsNeeds.id,
+        set: { title: values.title, category: values.category, description: values.description, keywords: values.keywords, unitPaise: values.unitPaise, location: values.location, remote: values.remote, language: values.language, status: "open", simulated: true, sourceLabel: values.sourceLabel, updatedAt: new Date() },
+      });
+    } else {
+      await db.insert(listingsOffers).values(values).onConflictDoUpdate({
+        target: listingsOffers.id,
+        set: { title: values.title, category: values.category, description: values.description, keywords: values.keywords, unitPaise: values.unitPaise, location: values.location, remote: values.remote, language: values.language, status: "open", simulated: true, sourceLabel: values.sourceLabel, updatedAt: new Date() },
+      });
+    }
   }
 
   // Guard seed events, recorded once.

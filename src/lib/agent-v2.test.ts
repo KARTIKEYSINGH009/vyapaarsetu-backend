@@ -16,7 +16,7 @@ test("supplier draft is simulated, draft-only, never auto-sent", () => {
 });
 
 test("regional packs cover hi/en/mr/ta/te/bn with speech tags", () => {
-  assert.deepEqual(Object.keys(REGIONAL_PACKS).sort(), ["bn", "en", "hi", "mr", "ta", "te"]);
+  assert.deepEqual(Object.keys(REGIONAL_PACKS).sort(), ["bn", "en", "gu", "hi", "mr", "ta", "te"]);
   for (const pack of Object.values(REGIONAL_PACKS)) {
     assert.match(pack.speechTag, /^[a-z]{2}-IN$/);
     assert.ok(pack.sunoLabel && pack.approveLabel && pack.rejectLabel && pack.guardBlockedPrefix);

@@ -129,3 +129,97 @@ export const agentWorkspaceChats = pgTable("agent_workspace_chats", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 }, (t) => [index("agent_chats_ws_updated_idx").on(t.workspaceId, t.updatedAt)]);
+
+/**
+ * Two-sided Business Bridge. Needs and offers are separate listings so any
+ * business can be demand, supply, or both. Seeded rows have workspaceId null
+ * and simulated=true; real rows are workspace-owned. Money is integer paise
+ * and nullable when the owner has not stated a price yet.
+ */
+export const listingsNeeds = pgTable("listings_needs", {
+  id: text("id").primaryKey(),
+  workspaceId: text("workspace_id").references(() => workspaces.id, { onDelete: "cascade" }),
+  userId: text("user_id").references(() => users.id, { onDelete: "set null" }),
+  ownerName: text("owner_name").notNull(),
+  title: text("title").notNull(),
+  category: text("category").notNull(),
+  description: text("description").notNull().default(""),
+  keywords: jsonb("keywords").$type<string[]>().notNull().default([]),
+  quantity: integer("quantity"),
+  minQuantity: integer("min_quantity"),
+  unit: text("unit").notNull().default("unit"),
+  unitPaise: integer("unit_paise"),
+  location: text("location").notNull().default(""),
+  remote: boolean("remote").notNull().default(false),
+  language: text("language").notNull().default("en"),
+  status: text("status").notNull().default("open"),
+  simulated: boolean("simulated").notNull().default(false),
+  sourceLabel: text("source_label").notNull().default("owner"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [index("listings_needs_ws_idx").on(t.workspaceId), index("listings_needs_status_idx").on(t.status)]);
+
+export const listingsOffers = pgTable("listings_offers", {
+  id: text("id").primaryKey(),
+  workspaceId: text("workspace_id").references(() => workspaces.id, { onDelete: "cascade" }),
+  userId: text("user_id").references(() => users.id, { onDelete: "set null" }),
+  ownerName: text("owner_name").notNull(),
+  title: text("title").notNull(),
+  category: text("category").notNull(),
+  description: text("description").notNull().default(""),
+  keywords: jsonb("keywords").$type<string[]>().notNull().default([]),
+  quantity: integer("quantity"),
+  minQuantity: integer("min_quantity"),
+  unit: text("unit").notNull().default("unit"),
+  unitPaise: integer("unit_paise"),
+  basePaise: integer("base_paise"),
+  freightPaise: integer("freight_paise"),
+  gstPaise: integer("gst_paise"),
+  claimedLandedPaise: integer("claimed_landed_paise"),
+  freightDisclosedUpfront: boolean("freight_disclosed_upfront").notNull().default(true),
+  pooledOnly: boolean("pooled_only").notNull().default(false),
+  location: text("location").notNull().default(""),
+  remote: boolean("remote").notNull().default(false),
+  language: text("language").notNull().default("en"),
+  status: text("status").notNull().default("open"),
+  simulated: boolean("simulated").notNull().default(false),
+  sourceLabel: text("source_label").notNull().default("owner"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [index("listings_offers_ws_idx").on(t.workspaceId), index("listings_offers_status_idx").on(t.status)]);
+
+export const bridgeMatches = pgTable("bridge_matches", {
+  id: text("id").primaryKey(),
+  needListingId: text("need_listing_id").notNull().references(() => listingsNeeds.id, { onDelete: "cascade" }),
+  offerListingId: text("offer_listing_id").notNull().references(() => listingsOffers.id, { onDelete: "cascade" }),
+  score: integer("score").notNull(),
+  reasons: jsonb("reasons").$type<string[]>().notNull().default([]),
+  supplierView: text("supplier_view").notNull(),
+  customerView: text("customer_view").notNull(),
+  status: text("status").notNull().default("suggested"),
+  simulated: boolean("simulated").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  uniqueIndex("bridge_matches_need_offer_uq").on(t.needListingId, t.offerListingId),
+  index("bridge_matches_need_idx").on(t.needListingId),
+  index("bridge_matches_offer_idx").on(t.offerListingId),
+]);
+
+export const backgroundJobs = pgTable("background_jobs", {
+  id: text("id").primaryKey(),
+  workspaceId: text("workspace_id").references(() => workspaces.id, { onDelete: "cascade" }),
+  jobType: text("job_type").notNull(),
+  idempotencyKey: text("idempotency_key").notNull(),
+  payload: jsonb("payload").$type<Record<string, unknown>>().notNull().default({}),
+  status: text("status").notNull().default("queued"),
+  attempts: integer("attempts").notNull().default(0),
+  maxAttempts: integer("max_attempts").notNull().default(3),
+  runAfter: timestamp("run_after", { withTimezone: true }).defaultNow().notNull(),
+  lastError: text("last_error"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  uniqueIndex("background_jobs_idem_uq").on(t.idempotencyKey),
+  index("background_jobs_ws_status_idx").on(t.workspaceId, t.status, t.runAfter),
+]);

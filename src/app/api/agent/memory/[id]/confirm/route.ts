@@ -9,7 +9,13 @@ import { AppError, errorResponse } from "@/lib/errors";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { assertSameOrigin, getClientIpHash, getRequestId, safeReadJson } from "@/lib/request-security";
 export const runtime = "nodejs"; export const dynamic = "force-dynamic";
-const Body = z.object({ decision: z.enum(["confirm", "reject"]).default("confirm") });
+const Body = z.object({
+  decision: z.enum(["confirm", "reject"]).default("confirm"),
+  corrections: z.object({
+    quantity: z.number().int().min(0).max(100000).optional(),
+    ceilingPaise: z.number().int().min(0).max(10000000).optional(),
+  }).optional(),
+});
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const requestId = getRequestId(request);
   try {
@@ -23,6 +29,19 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const [story] = await db.select().from(agentBusinessStories).where(and(eq(agentBusinessStories.id, storyId), eq(agentBusinessStories.workspaceId, ctx.activeWorkspace.id))).limit(1);
     if (!story) throw new AppError(404, "NOT_FOUND", "Business story not found in this workspace.");
     const status = parsed.data.decision === "confirm" ? "confirmed" : "rejected";
+    if (status === "confirmed" && parsed.data.corrections) {
+      const { quantity, ceilingPaise } = parsed.data.corrections;
+      if (quantity !== undefined) {
+        await db.update(agentMemoryProposals)
+          .set({ value: quantity, displayValue: quantity > 0 ? `${quantity.toLocaleString("en-IN")} units` : "Not told yet — how many?", source: "owner_corrected" })
+          .where(and(eq(agentMemoryProposals.storyId, storyId), eq(agentMemoryProposals.workspaceId, ctx.activeWorkspace.id), eq(agentMemoryProposals.field, "quantity")));
+      }
+      if (ceilingPaise !== undefined) {
+        await db.update(agentMemoryProposals)
+          .set({ value: ceilingPaise, displayValue: ceilingPaise > 0 ? `₹${(ceilingPaise / 100).toFixed(2)} per unit, delivery and tax included where they apply` : "Not told yet — your maximum per unit?", source: "owner_corrected" })
+          .where(and(eq(agentMemoryProposals.storyId, storyId), eq(agentMemoryProposals.workspaceId, ctx.activeWorkspace.id), eq(agentMemoryProposals.field, "ceilingPaise")));
+      }
+    }
     if (story.status !== status) {
       await db.update(agentMemoryProposals).set({ status, decidedAt: new Date() }).where(and(eq(agentMemoryProposals.storyId, storyId), eq(agentMemoryProposals.workspaceId, ctx.activeWorkspace.id)));
       await db.update(agentBusinessStories).set({ status, updatedAt: new Date() }).where(and(eq(agentBusinessStories.id, storyId), eq(agentBusinessStories.workspaceId, ctx.activeWorkspace.id)));

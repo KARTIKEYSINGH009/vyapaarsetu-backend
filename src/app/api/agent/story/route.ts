@@ -26,6 +26,6 @@ export async function POST(request: Request) {
     const proposals = proposalsFor(memory, provider).map((p) => ({ id: `aprop-${crypto.randomUUID()}`, workspaceId: ctx.activeWorkspace.id, storyId, ...p, status: "pending" }));
     await db.insert(agentMemoryProposals).values(proposals);
     await writeAuditEvent({ workspaceId: ctx.activeWorkspace.id, actorUserId: ctx.user.id, actorType: "user", actorLabel: ctx.user.email, action: "agent.story_proposed", entityType: "agent_business_story", entityId: storyId, requestId, ipHash: getClientIpHash(request), payload: { provider, quantity: memory.quantity, ceilingPaise: memory.ceilingPaise, simulatedSuppliers: true } });
-    return NextResponse.json({ storyId, provider, memory, proposals: proposals.map(({ id, field, label, displayValue, source, status }) => ({ id, field, label, displayValue, source, status })), simulated: true, requestId }, { status: 201, headers: { "x-request-id": requestId, "Cache-Control": "no-store" } });
+    return NextResponse.json({ storyId, provider, memory, proposals: proposals.map(({ id, field, label, value, displayValue, source, status }) => ({ id, field, label, value, displayValue, source, status })), simulated: true, requestId }, { status: 201, headers: { "x-request-id": requestId, "Cache-Control": "no-store" } });
   } catch (err) { return errorResponse(err, requestId); }
 }
