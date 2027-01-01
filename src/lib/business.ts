@@ -10,6 +10,10 @@ export const choices: Partial<Record<Key, string[]>> = {
   registration: ['Registered', 'Not registered'],
   frequency: ['Weekly', 'Monthly', 'Quarterly', 'Seasonal', 'As needed'],
   priority: [
+    'More customers',
+    'Reliable suppliers',
+    'New partners',
+    'Save time on business work',
     'Lower delivered cost',
     'Consistent quality',
     'Shorter lead times',
@@ -31,15 +35,15 @@ export const labels: Record<Key, string> = {
   pin: 'PIN code',
   district: 'District',
   state: 'State / UT',
-  product: 'What do you sell?',
-  customer: 'Who buys from you?',
-  inputs: 'What do you need to source?',
-  spend: 'Monthly buying budget (₹)',
-  frequency: 'Buying frequency',
+  product: 'What do you offer?',
+  customer: 'Who do you serve?',
+  inputs: 'What do you need or want to find?',
+  spend: 'Monthly business budget (₹)',
+  frequency: 'How often do you need help?',
   margin: 'Current gross margin (%)',
   goal: 'Target gross margin (%)',
   target: 'Business target',
-  priority: 'Buying priority',
+  priority: 'Main priority',
 }
 export function normalize(raw: unknown): Business {
   const values = raw as Record<string, unknown> | undefined
@@ -143,5 +147,5 @@ export function issues(b: Business) {
   return e
 }
 export function brief(b: Business) {
-  return `Products: ${b.product}. Customers: ${b.customer}. Sourcing: ${b.inputs}. Buying: ₹${b.spend}/month, ${b.frequency}. Region: ${b.district}, ${b.state}. Gross margin: ${b.margin}% now, ${b.goal}% target. Objective: ${b.target}. Priority: ${b.priority}.`
+  return `Offer: ${b.product}. Customers: ${b.customer}. Needs: ${b.inputs}. Budget: ₹${b.spend}/month, ${b.frequency}. Region: ${b.district}, ${b.state}. Gross margin: ${b.margin}% now, ${b.goal}% target. Objective: ${b.target}. Priority: ${b.priority}.`
 }

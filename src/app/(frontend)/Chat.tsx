@@ -4,14 +4,14 @@ import { ArrowUp, MessageCircle, X } from 'lucide-react'
 import Mascot from './Mascot'
 import { agents } from './agents'
 import { type Item, money, offer, saving } from './math'
-const exampleItem = { quantity: 1000, product: 'food-grade jars', paise: 1500 }
+const exampleItem = { quantity: 500, product: 'cotton fabric supply', paise: 12000 }
 const prompts = [
-  'Compare suppliers',
-  'Can I get a lower price?',
+  'Find customers and suppliers',
+  'Draft a message',
   'How do I start?',
-  'How does pooling work?',
-  'Any hidden fees?',
-  'Show the savings',
+  'How does the bridge work?',
+  'Any hidden costs?',
+  'Check the maths',
 ]
 export function answer(q: string, i: number, item: Item) {
   const { quantity: n, paise: max, product } = item,
@@ -21,31 +21,31 @@ export function answer(q: string, i: number, item: Item) {
   const guide: [RegExp, string][] = [
     [
       /approv|declin|reject|decid|buy it|real order|payment|place order/i,
-      'Only you can decide. Approve records the simulated deal in History. Decline ends the request. Neither option spends money or contacts a supplier. Close the review to decide later.',
+      'Only you can decide. Approve records your decision. Decline ends the request. Neither option spends money or contacts anyone. Close the review to decide later.',
     ],
     [
       /priv|share|identity|my data/i,
-      'Pooling groups quantities, not identities. Other buyers do not see your order details. This guided chat stays on this page.',
+      'Your private details stay in your account. Only what you approve is shared with a match. This guided chat stays on this page.',
     ],
     [
       /delivery date|how long|when|timeline|arriv/i,
-      'No delivery date is confirmed. These are simulated offers. For a real purchase, ask for a dispatch date, transit time and a late-delivery policy in writing.',
+      'No date is confirmed in this simulation. For a real match, confirm timing, terms and responsibilities in writing before you commit.',
     ],
     [
-      /pool|together|bulk|separate/i,
-      `Pooling combines matching requests to unlock volume pricing. Your ${n} units still ship separately with a separate invoice. Compared with JarWala, the pooled offer saves ${money((standard - unit) * n)}.`,
+      /bridge|connect|both sides|supply|demand/i,
+      `VyapaarSetu connects supply with demand. For ${product}, Moss looks for the other side of the bridge while Echo finds customers, suppliers and partners.`,
     ],
     [
       /fee|hidden|freight|tax|gst|delivery|shipping|shree|guard|risk/i,
-      `PackPro includes freight and GST. With freight, Shree reaches ${money(freight)} each — ${money((freight - max) * n)} over budget. The example excludes platform charges.`,
+      `Aster checks hidden charges. In this example, one match reaches ${money(freight)} each after extra costs, which is ${money((freight - max) * n)} over your ceiling, so it is blocked.`,
     ],
     [
       /negotiat|lower|cheaper|bargain|discount/i,
-      `The pooled rate is ${money(unit)} per unit. For a better deal, ask for volume tiers or flexible delivery and compare totals including freight. I can’t renegotiate simulated offers.`,
+      `Pico can draft a message asking for a better rate, clearer terms or a smaller first step. The draft waits for your approval and nothing is sent automatically.`,
     ],
     [
-      /compare|supplier|why|alternative|best|packpro|jarwala/i,
-      `For ${product}, PackPro is lowest at ${money(unit)} each with pooling. JarWala is ${money(standard)} separately. Shree is over budget at ${money(freight)} including freight.`,
+      /compare|customer|supplier|partner|match|why|alternative|best/i,
+      `For ${product}, the closest simulated match is ${money(unit)} each. Another is ${money(standard)}, and one is blocked at ${money(freight)} after hidden costs.`,
     ],
     [
       /sav|math|total|budget|cost|price|how much/i,
@@ -53,17 +53,17 @@ export function answer(q: string, i: number, item: Item) {
     ],
     [
       /pricing|subscription|plan/i,
-      'Launch pricing includes a subscription plus a 1.5–3% success fee on orders with savings. No fees are charged in this simulation.',
+      'Starter is free. A 1.5–3% success fee applies only on measurable value, confirmed before any charge. No fees are charged in this simulation.',
     ],
     [
       /start|request|voice|sign up|how does|how to/i,
-      'Open the dashboard and choose New request. Type or dictate your item, add a quantity and maximum unit price, then compare offers. The sample workspace needs no account.',
+      'Open the workspace and tell the team about your business. Ask for customers, suppliers, partners or a business task. The sample workspace needs no account.',
     ],
     [/role|what do|who|hello|^hi\b|help/i, agents[i][2]],
   ]
   return (
     guide.find(([re]) => re.test(q))?.[1] ||
-    'I can explain this simulation, but I don’t know that detail. Try asking about freight, supplier options, pooling, savings or approval.'
+    'I can explain this simulation, but I don’t know that detail. Try asking about customers, suppliers, partners, costs or approval.'
   )
 }
 export default function Chat({
@@ -131,7 +131,7 @@ export default function Chat({
             ))}
           </div>
           <div className="text-sm opacity-75 truncate">
-            Guided chat · {item ? item.product : example ? 'Demo order' : 'Example: 1,000 jars'} ·
+            Guided chat · {item ? item.product : example ? 'Demo business' : 'Example: garment business'} ·
             Simulated
           </div>
           <div
@@ -161,7 +161,7 @@ export default function Chat({
             {[
               ...new Set([
                 prompts[agent],
-                item ? 'Show the savings' : 'Compare suppliers',
+                item ? 'Check the maths' : 'Find customers and suppliers',
                 'How does approval work?',
               ]),
             ].map((q) => (

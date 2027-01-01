@@ -5,9 +5,11 @@ import { BodyCustomCode, renderHeadCustomCode } from '@/lib/make-custom-code'
 import { makeSiteSettings, sanitizeHtmlAttribute } from '@/lib/make-site-settings'
 import './styles.css'
 
-const defaultTitle = 'VyapaarSetu — Your AI procurement team'
+const defaultTitle = 'VyapaarSetu — Business Bridge for any business'
 const title = makeSiteSettings.title ?? defaultTitle
-const description = makeSiteSettings.description ?? 'Small orders. Big buying power.'
+const description =
+  makeSiteSettings.description ??
+  'A personal AI agent team that connects supply and demand and helps find customers, suppliers and partners, with your approval.'
 const favicon = makeSiteSettings.icons?.icon ?? '/favicon.svg'
 const socialImage = makeSiteSettings.openGraph?.image
 const googleAnalyticsId = sanitizeHtmlAttribute(makeSiteSettings.analytics?.googleAnalyticsId)

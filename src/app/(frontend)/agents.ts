@@ -1,32 +1,32 @@
 export const agents = [
   [
     'Echo',
-    'Finds suppliers',
-    'I look through supplier catalogues for the right product, quantity and delivery terms, then shortlist the closest matches.',
+    'Finds customers and suppliers',
+    'I find potential customers, suppliers and partners for your business, then shortlist the closest matches on both sides.',
   ],
   [
     'Pico',
-    'Bargains in parallel',
-    'I negotiate with multiple suppliers at once. I bring competing offers back to the team without going over your limit.',
+    'Drafts and follows up',
+    'I draft messages, enquiries and follow-ups for customers and partners. Nothing is sent without your approval.',
   ],
   [
     'Kito',
     'Runs the team',
-    'Tell me what you need, when you need it and your budget. I turn your brief into a buying plan and bring the final deal back to you.',
+    'Tell me about your business once. I coordinate the team, plan the work and bring every important decision back to you.',
   ],
   [
     'Moss',
-    'Unlocks bulk rates',
-    'I group your order with similar requests from nearby founders. You get the volume discount, but keep your own invoice and delivery.',
+    'Connects both sides',
+    'I connect supply with demand, so the person who needs something meets the person who can provide it.',
   ],
   [
     'Aster',
-    'Spots hidden costs',
-    'I check the fine print for missing charges and block misleading offers before they reach you.',
+    'Blocks hidden costs',
+    'I check the fine print for missing charges and block unsafe or misleading deals before they reach you.',
   ],
   [
     'Tally',
     'Checks the maths',
-    'I compare the full cost of each offer, including freight and GST, against your ceiling and show exactly what you save.',
+    'I check prices, margins and full costs, including freight and GST where they apply, and show the exact maths.',
   ],
 ] as const

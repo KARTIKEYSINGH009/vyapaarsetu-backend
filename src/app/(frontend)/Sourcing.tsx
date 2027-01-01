@@ -15,10 +15,10 @@ export function summary(row: Order) {
       .sort((a, b) => total(a, row.quantity) - total(b, row.quantity))
       .map(
         (q) =>
-          `${q.supplier} · ${q.reference}: ${money(total(q, row.quantity))} delivered in ${q.days} days`,
+          `${q.supplier} · ${q.reference}: ${money(total(q, row.quantity))} ready in ${q.days} days`,
       )
       .join('\n') ||
-    'No quotes recorded. Download the RFQ, send it to suppliers and enter their replies to compare delivered costs.'
+    'No replies recorded. Download the enquiry, send it yourself and enter replies to compare full costs.'
   )
 }
 export default function Sourcing({
@@ -44,17 +44,17 @@ export default function Sourcing({
           className="chip"
           onClick={() =>
             download(
-              'RFQ.txt',
-              `Request for quotation · ${row.id}\nPlease quote for ${description}. Include unit price, freight, GST, lead time, minimum quantity, sample terms and offer validity.\nPlease include your contact and quote reference. This enquiry is not an order.`,
+              'enquiry.txt',
+              `Business enquiry · ${row.id}\nI am looking at ${description}. Please share price, extra charges, timing, minimum quantity and validity.\nPlease include your contact and reference. This enquiry is not a commitment.`,
             )
           }
         >
-          Download RFQ
+          Download enquiry
         </button>
       </div>
       {row.status === 'Review' && (
         <details key={quotes.length} open={!quotes.length}>
-          <summary>Add supplier quote</summary>
+          <summary>Add partner reply</summary>
           <form
             className="grid grid-cols-2 gap-4 py-4"
             onSubmit={(e) => {
@@ -73,18 +73,18 @@ export default function Sourcing({
             }}
           >
             <label className="field">
-              Supplier
+              Customer, supplier or partner
               <input required name="supplier" maxLength={80} />
             </label>
             <label className="field">
-              Quote reference
+              Reply reference
               <input required name="reference" maxLength={120} />
             </label>
             {[
               ['unit', 'Unit price ₹'],
-              ['freight', 'Total freight ₹'],
+              ['freight', 'Extra charges ₹'],
               ['tax', 'Total tax ₹'],
-              ['days', 'Lead time (days)'],
+              ['days', 'Timing (days)'],
             ].map(([k, l]) => (
               <label key={k} className="field">
                 {l}
@@ -99,12 +99,12 @@ export default function Sourcing({
               </label>
             ))}
             <button className="btn black col-span-2" disabled={busy}>
-              Record quote
+              Record reply
             </button>
           </form>
         </details>
       )}
-      {quotes.length > 0 && <b>Delivered cost · lowest first</b>}
+      {quotes.length > 0 && <b>Full cost · lowest first</b>}
       {quotes
         .map((q, i) => ({ q, i, cost: total(q, row.quantity) }))
         .sort((a, b) => a.cost - b.cost)
@@ -117,7 +117,7 @@ export default function Sourcing({
             <div className="text-sm">
               {q.reference} · {q.days} days
               <br />
-              {money(q.unit)} each + {money(q.freight)} freight + {money(q.tax)} tax
+              {money(q.unit)} each + {money(q.freight)} extra + {money(q.tax)} tax
             </div>
             <div>
               {money(Math.abs(budget - cost))} {cost > budget ? 'over' : 'under'} budget
@@ -129,13 +129,13 @@ export default function Sourcing({
                 onClick={() => {
                   if (
                     confirm(
-                      `Approve ${q.supplier} for ${money(cost)}? This locks the quote but does not send an order or pay the supplier.`,
+                      `Approve ${q.supplier} for ${money(cost)}? This records your decision but does not send a message or make a payment.`,
                     )
                   )
                     save({ action: 'decide', status: 'Approved', choice: i })
                 }}
               >
-                Approve quote
+                Approve match
               </button>
             )}
             {accepted === q && <b>Selected</b>}
@@ -147,12 +147,12 @@ export default function Sourcing({
             className="btn black"
             onClick={() =>
               download(
-                'PO.txt',
-                `Purchase order draft · ${row.id}\nSupplier: ${accepted.supplier}\nReference: ${accepted.reference}\n${description} at ${money(accepted.unit)} each\nFreight: ${money(accepted.freight)} · Tax: ${money(accepted.tax)}\nTotal: ${money(total(accepted, row.quantity))}\nLead time: ${accepted.days} days\nComplete buyer, delivery and payment details before sending.`,
+                'agreement.txt',
+                `Agreement draft · ${row.id}\nMatch: ${accepted.supplier}\nReference: ${accepted.reference}\n${description} at ${money(accepted.unit)} each\nExtra charges: ${money(accepted.freight)} · Tax: ${money(accepted.tax)}\nTotal: ${money(total(accepted, row.quantity))}\nTiming: ${accepted.days} days\nComplete contact, delivery and payment details before sending.`,
               )
             }
           >
-            Download PO draft
+            Download agreement draft
           </button>
           {next && next !== 'Approved' && (
             <form
@@ -168,7 +168,7 @@ export default function Sourcing({
             >
               <label className="field">
                 {next === 'Ordered'
-                  ? 'PO / invoice number'
+                  ? 'Agreement / invoice number'
                   : next === 'Dispatched'
                     ? 'Carrier and tracking reference'
                     : 'Receipt reference'}
@@ -182,7 +182,7 @@ export default function Sourcing({
         </>
       )}
       <div className="text-sm">
-        Buyer records only. Verify supplier details independently. Nothing is sent or charged here.
+        Business records only. Verify match details independently. Nothing is sent or charged here.
       </div>
       {events.map((e, i) => (
         <div className="text-sm" key={i}>
@@ -196,7 +196,7 @@ export default function Sourcing({
           className="chip"
           disabled={busy}
           onClick={() => {
-            if (confirm('Close this request without choosing a supplier?'))
+            if (confirm('Close this request without choosing a match?'))
               save({ action: 'decide', status: 'Declined' })
           }}
         >

@@ -52,14 +52,14 @@ function Voice({ fill }: { fill: (s: string) => void }) {
     const w = window as Window & { SpeechRecognition?: any; webkitSpeechRecognition?: any }
     const Recognition = w.SpeechRecognition || w.webkitSpeechRecognition
     if (!Recognition)
-      return warn('Voice input is unavailable in this browser. Type the item instead.')
+      return warn('Voice input is unavailable in this browser. Type the request instead.')
     const input = new Recognition()
     current.current = input
     input.lang = 'en-IN'
     input.onresult = (e: { results: { transcript: string }[][] }) =>
       fill(e.results[0][0].transcript.slice(0, 90))
     input.onend = () => set(false)
-    input.onerror = () => warn('Could not hear you. Try again or type the item.')
+    input.onerror = () => warn('Could not hear you. Try again or type the request.')
     warn('')
     set(true)
     try {
@@ -74,13 +74,13 @@ function Voice({ fill }: { fill: (s: string) => void }) {
       <button
         type="button"
         className={`absolute bottom-3 right-3 p-1 rounded-full ${listening ? 'bg-red-100 text-red-700' : ''}`}
-        aria-label="Dictate item"
+        aria-label="Dictate request"
         onClick={start}
       >
         <Mic size={20} />
       </button>
       <span role="status" className="absolute top-full left-0 text-xs">
-        {listening ? 'Listening for item name…' : msg}
+        {listening ? 'Listening for your request…' : msg}
       </span>
     </>
   )
@@ -195,7 +195,7 @@ export default function Board({
   const thread = threads[active],
     agent = thread.agent,
     selected = rows.find((r) => r.id === thread.order),
-    context = selected || rows[0] || { quantity: 1000, product: 'Food-grade jars', paise: 1500 }
+    context = selected || rows[0] || { quantity: 500, product: 'Cotton fabric supply', paise: 12000 }
   useEffect(() => {
     if (sample) write(new URLSearchParams(location.search).get('brief')?.slice(0, 3500) || '')
     if (innerWidth < 900) collapse(true)
@@ -236,25 +236,25 @@ export default function Board({
     )
       return brief(profile) + '\n' + preferences
     if (/my preferences|remember about me/i.test(q))
-      return preferences || 'Add buying preferences in Account.'
-    if (!sample && !/summary|my orders|my purchases|my requests/i.test(q)) {
+      return preferences || 'Add business preferences in Account.'
+    if (!sample && !/summary|my business|my requests|my matches/i.test(q)) {
       const record = selected || rows[0]
       if (!record)
-        return 'Start with New request. Enter the item, quantity and unit limit, then download an RFQ to share with suppliers.'
+        return 'Start with New request. Tell the team whether you need customers, suppliers, partners or help with a business task.'
       if (/draft|write|negotiat|discount|lower|email|message/i.test(q))
-        return `Draft for review · not sent\nHello, could you confirm your best delivered rate for ${record.quantity} units of ${record.product}? Please separate freight and GST and include lead time and payment terms. ${preferences}`
+        return `Draft for review · not sent\nHello, I run a business and I am looking at ${record.product}. Could we discuss fit, price, timing and next steps? ${preferences}`
       if (/quality|risk|checklist/i.test(q))
-        return 'Check registration and bank details independently, request a sample, agree defect tolerances and confirm freight, taxes and delivery in writing.'
-      if (/pool|bulk/i.test(q))
-        return 'Ask for tiered pricing and separate delivery terms. Live pooling is not available.'
+        return 'Verify identity and bank details independently, agree quality and timing, and confirm full costs and responsibilities in writing.'
+      if (/bridge|connect|both sides/i.test(q))
+        return 'Moss connects supply with demand. Tell us what you offer and what you need, and the team will look for the other side.'
       return `${record.product} · ${record.quantity} units · ${record.status}\nBudget: ${money(record.paise * record.quantity)}\n${summary(record)}`
     }
-    if (/summary|my orders|my purchases|my requests/i.test(q))
-      return `You have ${rows.length} requests. ${pending.length} await approval, ${approved.length} are approved and ${rows.length - pending.length - approved.length} were declined. Approved savings total ${money(approved.reduce((sum, r) => sum + (sample ? saving(r) : variance(r)), 0))} ${sample ? 'in this simulation' : 'against your budgets'}.`
+    if (/summary|my business|my requests|my matches/i.test(q))
+      return `You have ${rows.length} requests. ${pending.length} await approval, ${approved.length} are approved and ${rows.length - pending.length - approved.length} were declined. Approved value difference ${money(approved.reduce((sum, r) => sum + (sample ? saving(r) : variance(r)), 0))} ${sample ? 'in this simulation' : 'against your stated limits'}.`
     if (/draft|write|message|email|whatsapp/i.test(q))
-      return `Here’s a draft for ${context.product}:\n\nHello, we’re looking to source ${context.quantity} units. Could you share your best rate including freight and GST, minimum quantity, dispatch time and sample policy? Please list any extra charges separately.\n\nNothing has been sent.`
+      return `Here’s a draft for ${context.product}:\n\nHello, I run a business and this looks like a good fit. Could we discuss price, timing and the next step? Please list any extra charges separately.\n\nNothing has been sent.`
     if (/checklist|quality|inspect/i.test(q))
-      return 'Before committing, request a sample, check supplier registration, agree on defect tolerances, confirm delivery dates and get the landed price in writing.'
+      return 'Before committing, verify the match, agree quality and timing, and get the full price and responsibilities in writing.'
     if (/profit|margin/i.test(q))
       return `Start with your selling price and subtract ${money(offer(context))} per unit, packaging, fees and fulfilment. Divide that profit by your selling price for your margin.`
     return answer(q, specialist, context)
@@ -317,18 +317,18 @@ export default function Board({
     ['chat', 'Business chat', 'OpenAI compatible'],
     ['browser', 'Cloud browser', 'Hyperbrowser'],
     ['voice', 'Voice notes', 'Whisper'],
-    ['whatsapp', 'Quote enquiry', 'WhatsApp Business'],
-    ['email', 'Sample invoice', 'Resend'],
-    ['payment', 'Test checkout', 'Razorpay'],
+    ['whatsapp', 'Message drafts', 'WhatsApp Business'],
+    ['email', 'Email drafts', 'Resend'],
+    ['payment', 'Payments', 'Human only'],
   ]
   function run(tool: string) {
     if (!selected) return
     const description =
       tool === 'email'
-        ? 'Send a sample invoice to the configured test inbox?'
+        ? 'Send a sample email to the configured test inbox?'
         : tool === 'payment'
           ? 'Create a Razorpay test link?'
-          : 'Send a real test enquiry to the configured WhatsApp recipient?'
+          : 'Send a real test message to the configured WhatsApp recipient?'
     if (!confirm(description)) return
     perform(async () => {
       const r = await request({ action: 'service', tool, confirm: true, id: selected.id })
@@ -448,7 +448,7 @@ export default function Board({
             )}
           </div>
         ))}
-        <small>Buying requests</small>
+        <small>Business requests</small>
         {rows
           .filter((r) => r.product.toLowerCase().includes(query.toLowerCase()))
           .map((r) => (
@@ -482,7 +482,7 @@ export default function Board({
             >
               <Pin fill={thread.pinned ? 'currentColor' : 'none'} />
             </button>
-            <button title="Buying requests" onClick={() => openPanel('Requests')}>
+            <button title="Business requests" onClick={() => openPanel('Requests')}>
               <ListChecks />
             </button>
             <button title="Toggle work view" onClick={() => openPanel(panel ? '' : 'Browser')}>
@@ -503,17 +503,17 @@ export default function Board({
                 {selected
                   ? `Let’s look at your ${selected.quantity} units together.`
                   : profile && agent === 2
-                    ? `For ${profile.business}, let’s focus on ${profile.priority.toLowerCase()} when sourcing ${profile.inputs}.`
+                    ? `For ${profile.business}, let’s focus on ${profile.priority.toLowerCase()} across customers, suppliers and partners.`
                     : agents[agent][2]}
               </p>
               <div className="flex flex-wrap justify-center gap-2 mt-6">
                 {[
-                  ['Compare offers', 'Quality checklist', 'Draft an enquiry'],
-                  ['Draft an enquiry', 'Lower the price', 'Compare suppliers'],
-                  ['Compare offers', 'Draft an enquiry', 'Check hidden fees'],
-                  ['How does pooling work?', 'Show savings', 'Separate delivery?'],
-                  ['Check hidden fees', 'Quality checklist', 'Compare offers'],
-                  ['Calculate savings', 'Check margin', 'Compare offers'],
+                  ['Find customers', 'Find suppliers', 'Draft a message'],
+                  ['Draft a message', 'Follow up', 'Find partners'],
+                  ['Find customers', 'Find suppliers', 'Do a business task'],
+                  ['How does the bridge work?', 'Connect both sides', 'Find partners'],
+                  ['Check hidden costs', 'Quality checklist', 'Compare matches'],
+                  ['Check the maths', 'Check margin', 'Compare matches'],
                 ][agent].map((q) => (
                   <button key={q} className="chip" onClick={() => send(q)}>
                     {q}
@@ -534,10 +534,10 @@ export default function Board({
           <div className="text-xs text-center mb-2 text-[var(--muted)]">
             {live && tools.chat ? 'AI chat' : sample ? 'Guided demo' : 'Guided mode'} ·{' '}
             {selected || (!sample && rows.length) ? 'Request' : 'Example'}:{' '}
-            <button className="underline underline-offset-2" onClick={() => openPanel('Quote')}>
+            <button className="font-semibold text-[var(--accent)]" onClick={() => openPanel('Quote')}>
               {context.product}
             </button>{' '}
-            {sample ? '· Simulated offers' : '· Buyer records'}
+            {sample ? '· Simulated matches' : '· Business records'}
           </div>
           {error && (
             <div role="alert" className="text-sm text-red-600">
@@ -570,7 +570,7 @@ export default function Board({
               }}
             />
             <div className="flex gap-4 items-center">
-              <button type="button" title="New buying request" onClick={() => show('new')}>
+              <button type="button" title="New business request" onClick={() => show('new')}>
                 <Plus />
               </button>
               <button
@@ -640,8 +640,8 @@ export default function Board({
                 </button>
                 <p>
                   {sample
-                    ? 'This demo is temporary. Sign up to save buying requests.'
-                    : 'Purchases and decisions are private to your account.'}
+                    ? 'This demo is temporary. Sign up to save your business workspace.'
+                    : 'Requests and decisions are private to your account.'}
                 </p>
                 {sample ? (
                   <a className="btn black mt-5" href="/signup">
@@ -665,13 +665,13 @@ export default function Board({
                   </button>
                 )}
                 <label className="field my-5">
-                  Buying preferences
+                  Business preferences
                   <textarea
                     className="border rounded-xl p-3 w-full"
                     value={preferences}
                     maxLength={1000}
                     onChange={(e) => remember(e.target.value)}
-                    placeholder="Delivery city, preferred terms, packaging…"
+                    placeholder="City, customers, suppliers, terms, priorities…"
                   />
                 </label>
                 <div className="text-sm">
@@ -693,7 +693,7 @@ export default function Board({
                 >
                   Export workspace
                 </button>
-                <a className="block mt-6 underline" href="/">
+                <a className="block mt-6 font-semibold text-[var(--accent)]" href="/">
                   Back to home
                 </a>
               </>
@@ -706,7 +706,7 @@ export default function Board({
                 <p>
                   {pending.length} awaiting review ·{' '}
                   {money(approved.reduce((sum, r) => sum + (sample ? saving(r) : variance(r)), 0))}{' '}
-                  {sample ? 'simulated savings' : 'below approved budgets'}
+                  {sample ? 'simulated value difference' : 'below approved limits'}
                 </p>
                 {(panel === 'Approvals' ? pending : rows).map((r) => (
                   <button
@@ -753,7 +753,7 @@ export default function Board({
                     <p>
                       {tools.browser
                         ? 'Open a five-minute remote browser. You control navigation.'
-                        : 'Cloud browsing isn’t connected. Explore a simulated supplier comparison here instead.'}
+                        : 'Agent browsing isn’t connected. Explore simulated matches here instead.'}
                     </p>
                     {tools.browser && (
                       <button
@@ -769,7 +769,7 @@ export default function Board({
                       </button>
                     )}
                     <button className="chip mt-5" onClick={() => openPanel('Quote')}>
-                      Open quote comparison
+                      Open matches
                     </button>
                   </div>
                 )}
@@ -779,7 +779,7 @@ export default function Board({
               <>
                 <p>Workspace connections</p>
                 <div className="text-sm my-3">
-                  When configured, AI chat shares recent messages and the displayed order with your
+                  When configured, AI chat shares recent messages and the displayed request with your
                   team model. Voice notes go to Whisper. Other tools require a separate action.
                 </div>
                 {tools.chat && (
@@ -792,8 +792,8 @@ export default function Board({
                         attach(null)
                       }}
                     />
-                    Enable AI for this tab, including sharing your business brief, buyer
-                    preferences, attached frames and the displayed request’s quotes.
+                    Enable AI for this tab, including sharing your business brief,
+                    preferences, attached frames and the displayed request’s matches.
                   </label>
                 )}
                 <p>
@@ -819,12 +819,12 @@ export default function Board({
               <>
                 {!sample ? (
                   <>
-                    <small>Supplier quotes</small>
+                    <small>Partner replies</small>
                     <h3>{(selected || rows[0])?.product || 'New request'}</h3>
                     <p className="whitespace-pre-line my-6">
                       {selected || rows[0]
                         ? summary(selected || rows[0])
-                        : 'Set a budget and ask suppliers for quotes.'}
+                        : 'Add a request and ask the team to find matches.'}
                     </p>
                   </>
                 ) : (
@@ -835,9 +835,9 @@ export default function Board({
                       {context.quantity} units · {money(context.paise)} maximum each
                     </p>
                     {[
-                      ['PackPro', offer(context)],
-                      ['JarWala', Math.round(context.paise * 0.98)],
-                      ['Shree Packaging', Math.round((context.paise * 154) / 150)],
+                      ['Closest match', offer(context)],
+                      ['Local partner', Math.round(context.paise * 0.98)],
+                      ['Blocked match', Math.round((context.paise * 154) / 150)],
                     ].map(([label, price]) => (
                       <div className="entry" key={label}>
                         {label}
@@ -845,7 +845,7 @@ export default function Board({
                       </div>
                     ))}
                     <div className="my-6 font-semibold text-2xl">
-                      {money(saving(context))} below budget
+                      {money(saving(context))} value difference
                     </div>
                   </>
                 )}
@@ -856,7 +856,7 @@ export default function Board({
                   {selected || rows.length
                     ? sample
                       ? 'Review request'
-                      : 'Quotes & tracking'
+                      : 'Matches and tracking'
                     : 'New request'}
                 </button>
                 {selected && (
@@ -900,11 +900,11 @@ export default function Board({
           if (busy) e.preventDefault()
         }}
         onClose={() => open('')}
-        aria-label="Buying request"
+        aria-label="Business request"
       >
         <div className="p-6 sm:p-9">
           <div className="flex justify-between mb-6 items-center">
-            <small>{sample ? 'Supplier simulation' : 'Buying request'}</small>
+            <small>{sample ? 'Simulated matches' : 'Business request'}</small>
             <button disabled={busy} onClick={() => modal.current?.close()} aria-label="Close">
               <X />
             </button>
@@ -920,7 +920,7 @@ export default function Board({
                   quantity: Number(data.get('quantity')),
                   paise: Math.round(Number(data.get('price')) * 100),
                 }
-                if (!item.product) return warn('Enter an item.')
+                if (!item.product) return warn('Enter a business request.')
                 perform(async () => {
                   const next = sample
                     ? crypto.randomUUID()
@@ -936,31 +936,31 @@ export default function Board({
             >
               <h3>New request</h3>
               <label className="field relative">
-                What do you need?
+                What should the team find or do?
                 <input
                   className="pr-12!"
                   value={product}
                   onChange={(e) => fill(e.target.value)}
                   maxLength={90}
                   required
-                  placeholder="Food-grade jars"
+                  placeholder="Customers for my bakery"
                 />
                 <Voice fill={fill} />
               </label>
               <div className="grid grid-cols-2 gap-4 pt-5">
                 <label className="field">
-                  Quantity
+                  Quantity or target
                   <input
                     name="quantity"
                     min={1}
                     max={1000000}
                     type="number"
                     required
-                    placeholder="1,000"
+                    placeholder="25"
                   />
                 </label>
                 <label className="field">
-                  Max ₹ per unit
+                  Budget or value ₹ each
                   <input
                     name="price"
                     type="number"
@@ -968,12 +968,12 @@ export default function Board({
                     min="1"
                     max="1000000"
                     required
-                    placeholder="15.00"
+                    placeholder="450.00"
                   />
                 </label>
               </div>
               <button className="btn orange w-full" disabled={busy}>
-                {busy ? 'Saving…' : sample ? 'Compare offers' : 'Create request'}{' '}
+                {busy ? 'Saving…' : sample ? 'Find matches' : 'Create request'}{' '}
                 <ArrowRight size={18} />
               </button>
             </form>
@@ -982,7 +982,7 @@ export default function Board({
             <>
               <h3 className="break-words">{row.product}</h3>
               <p>
-                {row.quantity} units · {money(row.paise)} max per unit
+                {row.quantity} target · {money(row.paise)} budget or value each
               </p>
               {!sample ? (
                 <Sourcing
@@ -1011,12 +1011,12 @@ export default function Board({
                   <div className="bg-white p-5 rounded-2xl my-5 space-y-4">
                     {[
                       [
-                        'Shree Packaging',
+                        'Blocked match',
                         Math.round((row.paise * 154) / 150),
-                        'Over budget after freight',
+                        'Over limit after hidden costs',
                       ],
-                      ['JarWala', Math.round(row.paise * 0.98), 'Standard offer'],
-                      ['PackPro', offer(row), 'Pooled · freight & GST included'],
+                      ['Local partner', Math.round(row.paise * 0.98), 'Standard match'],
+                      ['Closest match', offer(row), 'Best fit · full costs checked'],
                     ].map(([label, price, note]) => (
                       <div className="flex justify-between gap-2" key={label}>
                         <div>
@@ -1028,13 +1028,13 @@ export default function Board({
                     ))}
                   </div>
                   <div className="flex justify-between font-semibold text-xl">
-                    PackPro total <span>{money(offer(row) * row.quantity)}</span>
+                    Closest match total <span>{money(offer(row) * row.quantity)}</span>
                   </div>
                   <div className="text-emerald-800 font-medium mt-2">
-                    Savings vs. budget: {money(saving(row))}
+                    Value difference: {money(saving(row))}
                   </div>
                   <p className="!text-sm my-4">
-                    Example offers use fixed rates. No payment or order will be made.
+                    Example matches use fixed rates. Nobody will be contacted and no payment will be made.
                   </p>
                   <div className="mb-5">
                     <Chat key={row.id} index={2} item={row} />

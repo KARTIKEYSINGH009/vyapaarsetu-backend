@@ -43,7 +43,7 @@ export default function Film() {
           playsInline
           controls
           preload="none"
-          aria-label="Six agents pool a 1,000-jar order and save ₹1,100 in a simulation. Narrated in English."
+          aria-label="VyapaarSetu launch film. Narrated in English."
         />
       </dialog>
     </>

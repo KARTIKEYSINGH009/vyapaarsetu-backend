@@ -47,7 +47,7 @@ export default function Account({ signup = false }: { signup?: boolean }) {
             )}
           </h1>
           <p className="mb-8">
-            {signup ? 'Create your buying workspace.' : 'Sign in to your buying workspace.'}
+            {signup ? 'Create your business workspace.' : 'Sign in to your business workspace.'}
           </p>
           <GoogleButton />
           {signup && (
@@ -104,13 +104,13 @@ export default function Account({ signup = false }: { signup?: boolean }) {
           </button>
           <div className="text-center text-sm">
             {signup ? 'Already have an account?' : 'New here?'}{' '}
-            <a className="underline font-semibold" href={signup ? '/login' : '/signup'}>
+            <a className="font-semibold text-[var(--accent)]" href={signup ? '/login' : '/signup'}>
               {signup ? 'Sign in' : 'Create account'}
             </a>
           </div>
           <a
             href="/preview"
-            className="block text-center font-medium text-sm underline underline-offset-4"
+            className="block text-center font-medium text-sm text-[var(--accent)]"
           >
             Explore a sample dashboard
           </a>
@@ -118,9 +118,9 @@ export default function Account({ signup = false }: { signup?: boolean }) {
       </section>
       <section className="hidden lg:flex flex-col justify-center rounded-[40px] bg-[#ffe4d5] overflow-hidden text-center">
         <h2>
-          Small orders.
+          Any business.
           <br />
-          Big buying <em>power.</em>
+          Your own <em>team.</em>
         </h2>
         <div className="flex items-end justify-center -mx-10">
           {[0, 2, 4].map((i) => (

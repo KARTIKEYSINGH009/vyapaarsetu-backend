@@ -1132,7 +1132,7 @@ dialog.film {
   margin-top: 14px;
 }
 .end a:hover {
-  text-decoration: underline;
+  color: var(--accent);
 }
 .end .brand {
   font-size: 32px;

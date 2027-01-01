@@ -19,14 +19,14 @@ import { request } from './request'
 const titles = [
   'Your business',
   'Registered office',
-  'What you buy',
+  'Offer and need',
   'Your targets',
   'Review details',
 ]
 const guidance = [
-  'I’m Kito. Who am I buying for? Use the details your suppliers would recognise.',
+  'I’m Kito. Tell me about your business, whatever it is. I will coordinate your personal agent team.',
   'I’ll check your postal area and GST details. Use your registered office, not a delivery address.',
-  'Tell me what goes into your products. This helps me narrow down supplier options.',
+  'Tell me what you offer, who you serve and what you need. This helps Echo find customers, suppliers and partners.',
   'Use your actual gross margin: revenue minus direct costs, divided by revenue, times 100.',
   'Review your details. You can edit them later from Account.',
 ]
@@ -36,10 +36,10 @@ const examples: Partial<Business> = {
   mobile: '+91',
   gstin: '15-character GSTIN',
   street: 'Unit, building, road and neighbourhood',
-  product: 'Small-batch fruit preserves',
-  customer: 'Independent cafés and grocers',
-  inputs: 'Glass jars, lids and labels',
-  target: 'Supply 25 more shops by December',
+  product: 'Garments and tailoring services',
+  customer: 'Cafés, shops and local families',
+  inputs: 'Cotton fabric, buttons and café customers',
+  target: 'Reach 25 more customers by December',
   spend: '50000',
   margin: '28.5',
   goal: '35',
@@ -230,7 +230,7 @@ export default function Onboarding({
       <div className="flex items-center justify-between py-7">
         <Brand />
         <button
-          className="text-sm underline"
+          className="text-sm font-semibold text-[var(--accent)]"
           onClick={
             initial || sample
               ? close
@@ -370,7 +370,7 @@ export default function Onboarding({
                       <b className="break-words">{b[k] || '—'}</b>
                     </div>
                   ))}
-                  <button className="underline mt-3" type="button" onClick={() => jump(i)}>
+                  <button className="font-semibold text-[var(--accent)] mt-3" type="button" onClick={() => jump(i)}>
                     Edit
                   </button>
                 </details>
