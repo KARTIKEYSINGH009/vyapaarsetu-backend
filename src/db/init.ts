@@ -284,6 +284,15 @@ let initialised: Promise<void> | null = null;
 
 async function initialiseOnce(): Promise<void> {
   const db = getDb();
+  // Fast path: production schema already exists, so one probe replaces
+  // ~70 DDL statements + seed on every cold serverless instance.
+  try {
+    const probe: any = await db.execute(
+      sql`select to_regclass('public.agent_workspace_chats') as chats, to_regclass('public.users') as users, to_regclass('public.suppliers') as suppliers`,
+    );
+    const row = Array.isArray(probe) ? probe[0] : probe?.rows?.[0];
+    if (row?.chats && row?.users && row?.suppliers) return;
+  } catch { /* fall through to full idempotent init */ }
   for (const statement of [...DDL, ...AUTH_DDL, ...AGENT_DDL]) {
     await db.execute(sql.raw(statement));
   }

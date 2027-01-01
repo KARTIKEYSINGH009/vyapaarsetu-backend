@@ -13,7 +13,7 @@ export async function GET() {
   const draft = buildSupplierDraft({ supplierName: result.best.supplier, isSimulated: true, channel: "whatsapp", purpose: "po_summary", language: "hi", itemName: "food-grade jars", quantity: memory.quantity, targetUnitPaise: result.best.landedPaise, pooledTotalQty: result.pool.totalUnits });
   return NextResponse.json({
     readOnly: true, approvalRights: false, persistence: "none", simulated: true,
-    notice: "Judge demo tour: simulated suppliers, no login, nothing is saved, no order can be approved or sent from here.",
+    notice: "Personal setup example: simulated suppliers, no login, nothing is saved, no order can be approved or sent from here.",
     story, memory, proposals: proposalsFor(memory, "deterministic"),
     quotes: result.quotes, trace: result.trace, pool: result.pool, best: result.best,
     savingPaise: result.saving.totalPaise, totalPaise: result.totalPaise, hindiSummary: result.hindiSummary,
@@ -23,5 +23,5 @@ export async function GET() {
   }, { headers: { "Cache-Control": "public, max-age=60" } });
 }
 export async function POST() {
-  return NextResponse.json({ error: "READ_ONLY", message: "Judge demo is read-only. Approvals, orders and sending are disabled here. Sign in to use your own workspace." }, { status: 403 });
+  return NextResponse.json({ error: "READ_ONLY", message: "This example is read-only. Approvals, orders and sending are disabled here. Sign in to use your own workspace." }, { status: 403 });
 }

@@ -11,8 +11,8 @@ export async function GET(request: Request) {
   const requestId = getRequestId(request);
   const startedAt = Date.now();
   try {
-    await ensureInitialised();
     const db = getDb();
+    void ensureInitialised().catch(() => {}); // warm schema without blocking health
     await db.execute(sql`select 1 as ok`);
     return NextResponse.json(
       {
