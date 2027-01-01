@@ -1,31 +1,24 @@
 import { NextResponse } from "next/server";
 import { runNegotiation, getLatestNegotiation } from "../../../lib/negotiation";
-import { apiError } from "../../../lib/http";
+import { errorResponse } from "../../../lib/errors";
+import { getRequestId } from "../../../lib/request-security";
+import { guardLegacy, NO_STORE } from "../../../lib/legacy-guard";
 import { ensureInitialised } from "../../../db/init";
-
 export const dynamic = "force-dynamic";
-// LLM negotiation can take a while across 3 suppliers x up to 4 rounds.
 export const maxDuration = 120;
-
-/** Latest persisted negotiation transcript (empty state before first run). */
-export async function GET() {
+export async function GET(request: Request) {
+  const requestId = getRequestId(request);
   try {
+    await guardLegacy(request, "rfq:read", "negotiate-read");
     await ensureInitialised();
-    return NextResponse.json(await getLatestNegotiation());
-  } catch (err) {
-    return apiError(err);
-  }
+    return NextResponse.json(await getLatestNegotiation(), { headers: { ...NO_STORE, "x-request-id": requestId } });
+  } catch (err) { return errorResponse(err, requestId); }
 }
-
-/**
- * Run a negotiation for the demo intent. Live LLM when GEMINI_API_KEY /
- * OPENAI_API_KEY is set; otherwise the honestly labelled scripted fallback.
- */
-export async function POST() {
+export async function POST(request: Request) {
+  const requestId = getRequestId(request);
   try {
+    await guardLegacy(request, "rfq:write", "negotiate");
     await ensureInitialised();
-    return NextResponse.json(await runNegotiation());
-  } catch (err) {
-    return apiError(err);
-  }
+    return NextResponse.json(await runNegotiation(), { headers: { ...NO_STORE, "x-request-id": requestId } });
+  } catch (err) { return errorResponse(err, requestId); }
 }

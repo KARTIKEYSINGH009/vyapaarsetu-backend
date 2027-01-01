@@ -1,16 +1,16 @@
 import { NextResponse } from "next/server";
 import { approve } from "../../../lib/procurement";
-import { apiError } from "../../../lib/http";
+import { errorResponse } from "../../../lib/errors";
+import { getRequestId } from "../../../lib/request-security";
+import { guardLegacy, NO_STORE } from "../../../lib/legacy-guard";
 import { ensureInitialised } from "../../../db/init";
 
 export const dynamic = "force-dynamic";
-
-/** Approval gate: the only route that creates an order row. */
-export async function POST() {
+export async function POST(request: Request) {
+  const requestId = getRequestId(request);
   try {
+    await guardLegacy(request, "rfq:write", "approve");
     await ensureInitialised();
-    return NextResponse.json(await approve());
-  } catch (err) {
-    return apiError(err);
-  }
+    return NextResponse.json(await approve(), { headers: { ...NO_STORE, "x-request-id": requestId } });
+  } catch (err) { return errorResponse(err, requestId); }
 }

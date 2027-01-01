@@ -1,21 +1,19 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { z } from "zod";
 import { joinPool } from "../../../../lib/procurement";
-import { apiError } from "../../../../lib/http";
+import { AppError, errorResponse } from "../../../../lib/errors";
+import { getRequestId, safeReadJson } from "../../../../lib/request-security";
+import { guardLegacy, NO_STORE } from "../../../../lib/legacy-guard";
 import { ensureInitialised } from "../../../../db/init";
-
 export const dynamic = "force-dynamic";
-
 const Body = z.object({ quantity: z.number().int().positive().max(100000) });
-
-export async function POST(req: NextRequest) {
+export async function POST(request: Request) {
+  const requestId = getRequestId(request);
   try {
-    const parsed = Body.safeParse(await req.json().catch(() => ({})));
-    if (!parsed.success) return Response.json({ error: 'quantity is required' }, { status: 400 });
-    const quantity = parsed.data.quantity;
+    await guardLegacy(request, "rfq:write", "pool-join");
     await ensureInitialised();
-    return NextResponse.json(await joinPool(quantity));
-  } catch (err) {
-    return apiError(err);
-  }
+    const parsed = Body.safeParse(await safeReadJson(request, 4 * 1024));
+    if (!parsed.success) throw new AppError(400, "VALIDATION_ERROR", "Quantity is required.");
+    return NextResponse.json(await joinPool(parsed.data.quantity), { headers: { ...NO_STORE, "x-request-id": requestId } });
+  } catch (err) { return errorResponse(err, requestId); }
 }
