@@ -6,13 +6,12 @@ import { makeSiteSettings, sanitizeHtmlAttribute } from '@/lib/make-site-setting
 import './styles.css'
 import { SkipLink } from './Language'
 
-const defaultTitle = 'VyapaarSetu — Business Bridge for any business'
-const title = makeSiteSettings.title ?? defaultTitle
+const title = 'VyapaarSetu — Business Bridge for any business'
 const description =
-  makeSiteSettings.description ??
-  'A personal AI agent team that connects supply and demand and helps find customers, suppliers and partners, with your approval.'
+  'VyapaarSetu means Business Bridge. Your personal AI agent team connects supply and demand, finds customers, suppliers and partners, and does almost all the business work with your approval.'
 const favicon = makeSiteSettings.icons?.icon ?? '/favicon.svg'
-const socialImage = makeSiteSettings.openGraph?.image ?? '/team.webp'
+// Versioned filename busts WhatsApp/social caches that pinned the old team.webp preview.
+const socialImage = '/og-vyapaarsetu-business-bridge-v2.jpg?v=20270102'
 const googleAnalyticsId = sanitizeHtmlAttribute(makeSiteSettings.analytics?.googleAnalyticsId)
 
 export const metadata: Metadata = {
@@ -28,7 +27,15 @@ export const metadata: Metadata = {
     url: '/',
     siteName: 'VyapaarSetu',
     type: 'website',
-    images: [{ url: socialImage, alt: 'VyapaarSetu agent team' }],
+    images: [
+      {
+        url: socialImage,
+        width: 1200,
+        height: 630,
+        type: 'image/jpeg',
+        alt: 'VyapaarSetu Business Bridge voyage hero with Echo, Pico, Kito, Moss, Aster and Tally',
+      },
+    ],
   },
   twitter: {
     card: 'summary_large_image',

@@ -1,10 +1,14 @@
 {
-  "description": "Connect with six AI business agents to get guidance and support for growing and managing your business.",
-  "robots": {
-    "index": true
-  },
-  "accessibility": {
-    "addBypassLinks": true,
-    "ignoreReducedMotion": false
-  }
+    "accessibility": {
+        "addBypassLinks": true,
+        "ignoreReducedMotion": false
+    },
+    "description": "VyapaarSetu means Business Bridge. Your personal AI agent team connects supply and demand, finds customers, suppliers and partners, and does almost all the business work with your approval.",
+    "openGraph": {
+        "image": "/og-vyapaarsetu-business-bridge-v2.jpg?v=20270102"
+    },
+    "robots": {
+        "index": true
+    },
+    "title": "VyapaarSetu \u2014 Business Bridge for any business"
 }
