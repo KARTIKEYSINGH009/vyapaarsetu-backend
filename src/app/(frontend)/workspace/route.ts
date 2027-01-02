@@ -20,6 +20,8 @@ import { draftEmail, integrationStatus, readGmailInbox, runObscuraResearch, send
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+// Obscura on Render Free can need ~75s to wake before CDP research starts.
+export const maxDuration = 180;
 const fail = (error: string, status = 400) =>
   Response.json({ error }, { status, headers: { "Cache-Control": "private, no-store" } });
 
@@ -83,7 +85,13 @@ async function publishProfileListings(
 }
 
 export async function GET(req: Request) {
-  const term = new URL(req.url).searchParams.get("places");
+  const params = new URL(req.url).searchParams;
+  if (params.get("services") === "1")
+    return Response.json(
+      { tools: toolsFromStatus(), services: integrationStatus() },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
+  const term = params.get("places");
   if (term !== null)
     return Response.json(lookup(term), { headers: { "Cache-Control": "private, max-age=300" } });
   return Response.json(
@@ -208,7 +216,7 @@ export async function POST(req: Request) {
           try {
             const evidence = await runObscuraResearch({ url, task });
             const stored = { ...evidence, screenshot: evidence.screenshot ? "captured" : null };
-            await db.execute(sql`update integration_browser_jobs set final_url=${evidence.finalUrl}, title=${evidence.title}, evidence=${JSON.stringify(stored)}::jsonb, status='evidence_ready', updated_at=now() where id=${jobId} and workspace_id=${ws}`);
+            await db.execute(sql`update integration_browser_jobs set provider=${evidence.provider}, final_url=${evidence.finalUrl}, title=${evidence.title}, evidence=${JSON.stringify(stored)}::jsonb, status='evidence_ready', updated_at=now() where id=${jobId} and workspace_id=${ws}`);
             return Response.json({ ok: true, jobId, status: "evidence_ready", evidence, text: `${evidence.title || evidence.finalUrl}\n${evidence.text.slice(0,2000)}` });
           } catch (e) {
             const message = e instanceof Error ? e.message : "Obscura research failed.";

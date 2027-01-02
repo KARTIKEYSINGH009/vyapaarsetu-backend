@@ -1,6 +1,6 @@
-export async function request(data: Record<string, unknown>) {
+export async function request(data: Record<string, unknown>, timeoutMs = 30000) {
   const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 30000)
+  const timeout = setTimeout(() => controller.abort(), timeoutMs)
   try {
     const res = await fetch('/workspace', {
       method: 'POST',

@@ -170,6 +170,11 @@ export default function Board({
     [panel, view] = useState(''),
     [text, write] = useState(''),
     [tools, enable] = useState<Record<string, boolean>>({}),
+    [serviceStatus, setServiceStatus] = useState<Record<string, { configured: boolean; provider: string; detail: string }>>({}),
+    [browserUrl, setBrowserUrl] = useState(''),
+    [browserTask, setBrowserTask] = useState('Research suppliers, customers and evidence for this business.'),
+    [browserApproved, setBrowserApproved] = useState(false),
+    [browserEvidence, setBrowserEvidence] = useState<any>(null),
     [uid, identify] = useState(''),
     [url, browse] = useState(''),
     [notice, tell] = useState(''),
@@ -216,17 +221,23 @@ export default function Board({
   useEffect(() => {
     if (sample) write(new URLSearchParams(location.search).get('brief')?.slice(0, 3500) || '')
     if (innerWidth < 900) collapse(true)
-    if (!sample)
-      request({ action: 'service', tool: 'status' })
-        .then((r) => {
-          enable(r.tools)
-          identify(r.userId)
+    const loadStatus = sample
+      ? fetch('/workspace?services=1').then(async (res) => {
+          if (!res.ok) throw new Error('status')
+          return res.json()
         })
-        .catch(() =>
-          warn(
-            'Services unavailable. Guided mode enabled.',
-          ),
-        )
+      : request({ action: 'service', tool: 'status' })
+    loadStatus
+      .then((r) => {
+        enable(r.tools || {})
+        setServiceStatus(r.services || {})
+        if (r.userId) identify(r.userId)
+      })
+      .catch(() =>
+        warn(
+          'Services unavailable. Guided mode enabled.',
+        ),
+      )
   }, [sample])
   useEffect(() => {
     if (feed.current) feed.current.scrollTop = feed.current.scrollHeight
@@ -341,27 +352,34 @@ export default function Board({
   }
   const services = [
     ['chat', 'Business chat', 'OpenAI compatible'],
-    ['browser', 'Agent browser', 'Hyperbrowser · Obscura backup'],
-    ['voice', 'Voice', 'TinyASR first · Groq Whisper fallback'],
-    ['whatsapp', 'WhatsApp drafts', 'wa.me · you tap send'],
-    ['email', 'Email', 'Brevo send · Gmail read'],
+    ['browser', 'Agent browser', serviceStatus.browser?.provider || 'Hyperbrowser · Obscura backup'],
+    ['voice', 'Voice', serviceStatus.voice?.provider || 'TinyASR first · Groq Whisper fallback'],
+    ['whatsapp', 'WhatsApp drafts', serviceStatus.whatsapp?.provider || 'wa.me · you tap send'],
+    ['email', 'Email', serviceStatus.email?.provider || 'Brevo send · Gmail read'],
     ['payment', 'Payments', 'Human only'],
   ]
+  function researchWithBrowser() {
+    return perform(async () => {
+      const target = browserUrl.trim()
+      if (!/^https:\/\/[^\s]+$/i.test(target))
+        throw new Error('Enter a valid HTTPS link for the agent browser.')
+      if (!browserApproved)
+        throw new Error('Approve this read-only browser research first.')
+      if (sample)
+        throw new Error('Sign in to run agent browser research. The sample workspace cannot start jobs.')
+      tell('Agent browser researching read-only. Hyperbrowser first, Obscura backup; waking the backup can take about a minute.')
+      const r = await request(
+        { action: 'service', tool: 'browser', url: target, task: browserTask.trim() || 'Research this page and save evidence.', confirm: true },
+        150000,
+      )
+      setBrowserEvidence({ ...r.evidence, jobId: r.jobId, status: r.status })
+      setBrowserApproved(false)
+      tell('Evidence saved for your approval. No message was sent and nothing was bought.')
+    })
+  }
   function run(tool: string) {
-    perform(async () => {
-      if (tool === 'browser') {
-        const url = prompt('HTTPS link for the agent browser to research')
-        if (
-          !url ||
-          !confirm(
-            'Approve read-only agent browser research and evidence saving?',
-          )
-        )
-          return
-        const r = await request({ action: 'service', tool, url, task: 'Research suppliers, customers and evidence for this business.', confirm: true })
-        tell(r.text || 'Evidence saved for approval.')
-        return
-      }
+    if (tool === 'browser') return openPanel('Browser')
+    return perform(async () => {
       if (tool === 'email') {
         const to = prompt('Recipient email'),
           subject = prompt('Email subject'),
@@ -821,47 +839,96 @@ export default function Board({
             )}
             {panel === 'Browser' && (
               <>
-                {url ? (
-                  <>
-                    <iframe
-                      className="w-full h-[65dvh] rounded-xl"
-                      title={'Agent browser evidence view'}
-                      referrerPolicy="no-referrer"
-                      sandbox="allow-scripts allow-same-origin allow-forms"
-                      src={url}
-                    />
-                    <button className="chip" onClick={() => browse('')}>
-                      {'Dismiss live view'}
-                    </button>
-                  </>
-                ) : (
-                  <div className="welcome">
-                    <div className="mini-browser">
-                      <Globe size={54} />
-                    </div>
-                    <h3>{'Where should we work?'}</h3>
-                    <p>
-                      {tools.browser
-                        ? 'Give the agent browser an HTTPS link. It researches read-only and saves evidence for your approval.'
-                        : 'Agent browser is not connected yet. Add a provider key or host Obscura; no fake browsing.'}
-                    </p>
-                    {tools.browser && (
-                      <button
-                        disabled={busy}
-                        className="btn black mt-6"
-                        onClick={() =>
-                          perform(async () =>
-                            run('browser'),
-                          )
-                        }
-                      >
-                        {'Research with agent browser'}
-                      </button>
-                    )}
-                    <button className="chip mt-5" onClick={() => openPanel('Quote')}>
-                      {'Open matches'}
-                    </button>
+                <div className="welcome">
+                  <div className="mini-browser">
+                    <Globe size={54} />
                   </div>
+                  <h3>{'Where should we work?'}</h3>
+                  <p>
+                    {tools.browser
+                      ? serviceStatus.browser?.detail || 'Give the agent browser an HTTPS link. It researches read-only and saves evidence for your approval.'
+                      : 'Agent browser is not connected yet. Add a provider key or host Obscura; no fake browsing.'}
+                  </p>
+                  {tools.browser && (
+                    <form
+                      className="space-y-4 text-left"
+                      onSubmit={(e) => {
+                        e.preventDefault()
+                        researchWithBrowser()
+                      }}
+                    >
+                      <label className="field">
+                        {'HTTPS link to research'}
+                        <input
+                          type="url"
+                          required
+                          value={browserUrl}
+                          onChange={(e) => setBrowserUrl(e.target.value)}
+                          placeholder="https://example.com/suppliers"
+                        />
+                      </label>
+                      <label className="field">
+                        {'What should the agent look for?'}
+                        <textarea
+                          value={browserTask}
+                          onChange={(e) => setBrowserTask(e.target.value)}
+                          maxLength={1000}
+                          rows={3}
+                        />
+                      </label>
+                      <label className="flex gap-3 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={browserApproved}
+                          onChange={(e) => setBrowserApproved(e.target.checked)}
+                        />
+                        {'I approve read-only research and evidence saving. No login, form submission, message or purchase.'}
+                      </label>
+                      {sample ? (
+                        <a className="btn black mt-2 inline-block" href="/login">
+                          {'Sign in to research'}
+                        </a>
+                      ) : (
+                        <button
+                          type="submit"
+                          disabled={busy || !browserApproved || !browserUrl.trim()}
+                          className="btn black mt-2"
+                        >
+                          {busy ? 'Researching…' : 'Research with agent browser'}
+                        </button>
+                      )}
+                    </form>
+                  )}
+                  <button className="chip mt-5" onClick={() => openPanel('Quote')}>
+                    {'Open matches'}
+                  </button>
+                </div>
+                {browserEvidence && (
+                  <article className="mt-6 space-y-3 text-left">
+                    <small>{'Evidence ready for approval'} · {browserEvidence.provider} · {browserEvidence.jobId}</small>
+                    <h3>{browserEvidence.title || 'Researched page'}</h3>
+                    <a href={browserEvidence.finalUrl} target="_blank" rel="noreferrer">
+                      {browserEvidence.finalUrl}
+                    </a>
+                    {browserEvidence.screenshot && (
+                      <img src={browserEvidence.screenshot} alt="Agent browser evidence screenshot" className="w-full rounded-xl" />
+                    )}
+                    <p className="whitespace-pre-line text-sm">{String(browserEvidence.text || '').slice(0, 3000)}</p>
+                    {!!browserEvidence.links?.length && (
+                      <ul className="space-y-2 text-sm">
+                        {browserEvidence.links
+                          .filter((link: any) => /^https:\/\//.test(link.href || ''))
+                          .slice(0, 12)
+                          .map((link: any) => (
+                            <li key={link.href}>
+                              <a href={link.href} target="_blank" rel="noreferrer">
+                                {link.text || link.href}
+                              </a>
+                            </li>
+                          ))}
+                      </ul>
+                    )}
+                  </article>
                 )}
               </>
             )}
@@ -893,13 +960,21 @@ export default function Board({
                       <b>{title}</b>
                       <br />
                       {provider}
+                      {serviceStatus[key]?.detail && (
+                        <>
+                          <br />
+                          <small>{serviceStatus[key].detail}</small>
+                        </>
+                      )}
                     </span>
                     <span className="ml-auto text-xs">
                       {key === 'whatsapp'
                         ? 'Draft ready'
-                        : tools[key]
-                          ? 'Connected'
-                          : 'Not connected'}
+                        : key === 'payment'
+                          ? 'Human only'
+                          : serviceStatus[key]?.configured ?? tools[key]
+                            ? 'Connected'
+                            : 'Not connected'}
                     </span>
                     {['browser', 'email', 'whatsapp'].includes(key) && (
                       <button className="chip" disabled={busy} onClick={() => run(key)}>
