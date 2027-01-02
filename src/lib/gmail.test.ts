@@ -51,6 +51,19 @@ test("Groq LLM chat uses free OpenAI-compatible endpoint", async () => {
     } });
   assert.equal(result.provider, "groq");
   assert.equal(seen.url, "https://api.groq.com/openai/v1/chat/completions");
-  assert.equal(seen.body.model, "llama-3.3-70b-versatile");
+  assert.equal(seen.body.model, "openai/gpt-oss-120b");
   assert.match(result.text, /Namaste/);
+});
+
+
+test("Groq retired model env is normalized and 404 falls back", async () => {
+  const models: string[] = [];
+  const result = await chatText({ system: "sys", user: "hello", env: { GROQ_API_KEY: "gsk-test", GROQ_LLM_MODEL: "llama-3.3-70b-versatile" },
+    fetchImpl: async (_input: any, init: any = {}) => {
+      const body = JSON.parse(init.body); models.push(body.model);
+      if (models.length === 1) return new Response('{"error":{"code":"model_not_found"}}', { status: 404 });
+      return new Response(JSON.stringify({ choices: [{ message: { content: '{"reply":"fallback ok"}' } }] }), { status: 200 });
+    } });
+  assert.deepEqual(models, ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]);
+  assert.equal(result.model, "openai/gpt-oss-20b");
 });

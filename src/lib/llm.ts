@@ -4,7 +4,7 @@ import { z } from "zod";
  * LLM provider layer. Plain fetch, no SDK.
  *
  * - GROQ_API_KEY set    -> Groq free tier (api.groq.com, OpenAI-compatible),
- *   model from GROQ_LLM_MODEL (default llama-3.3-70b-versatile).
+ *   model from GROQ_LLM_MODEL (default openai/gpt-oss-120b).
  * - else GEMINI_API_KEY -> Gemini, model from GEMINI_MODEL.
  * - else OPENAI_API_KEY -> OpenAI chat completions.
  * - neither             -> null; callers must use their honest fallback.
@@ -24,9 +24,18 @@ export interface LlmConfig {
 
 type Env = Record<string, string | undefined>;
 
+const RETIRED_GROQ_MODELS: Record<string,string> = {
+  "llama-3.3-70b-versatile": "openai/gpt-oss-120b",
+  "llama-3.1-8b-instant": "openai/gpt-oss-20b",
+  "qwen/qwen3.6-27b": "openai/gpt-oss-120b",
+};
+export function normalizeGroqModel(model?: string): string {
+  const m = model?.trim() || "openai/gpt-oss-120b";
+  return RETIRED_GROQ_MODELS[m] ?? m;
+}
 export function getLlmConfig(env: Env = process.env): LlmConfig | null {
   const groqKey = env.GROQ_API_KEY?.trim();
-  if (groqKey) return { provider: "groq", model: env.GROQ_LLM_MODEL?.trim() || "llama-3.3-70b-versatile", apiKey: groqKey };
+  if (groqKey) return { provider: "groq", model: normalizeGroqModel(env.GROQ_LLM_MODEL), apiKey: groqKey };
   const geminiKey = env.GEMINI_API_KEY?.trim();
   if (geminiKey) {
     return {
@@ -47,9 +56,11 @@ export function getLlmConfig(env: Env = process.env): LlmConfig | null {
 }
 
 export class LlmError extends Error {
-  constructor(message: string) {
+  status?: number;
+  constructor(message: string, status?: number) {
     super(message);
     this.name = "LlmError";
+    this.status = status;
   }
 }
 
@@ -99,7 +110,7 @@ async function callGemini(
       },
     }),
   });
-  if (!res.ok) throw new LlmError(`Gemini request failed (HTTP ${res.status}).`);
+  if (!res.ok) throw new LlmError(`Gemini request failed (HTTP ${res.status}).`, res.status);
   const data = (await res.json()) as {
     candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
   };
@@ -134,7 +145,7 @@ async function callOpenAiCompatible(
       ],
     }),
   });
-  if (!res.ok) throw new LlmError(res.status===429 ? `${llmProviderLabel(config.provider)} free-tier rate limit reached. Retry shortly.` : `${llmProviderLabel(config.provider)} request failed (HTTP ${res.status}).`);
+  if (!res.ok) throw new LlmError(res.status===429 ? `${llmProviderLabel(config.provider)} free-tier rate limit reached. Retry shortly.` : res.status===404 && config.provider==="groq" ? `Groq model ${config.model} is unavailable (HTTP 404).` : `${llmProviderLabel(config.provider)} request failed (HTTP ${res.status}).`, res.status);
   const data = (await res.json()) as {
     choices?: Array<{ message?: { content?: string } }>;
   };
@@ -151,7 +162,7 @@ export async function chatJson<T>(
   schema: z.ZodType<T>,
   options: ChatJsonOptions,
 ): Promise<{ value: T; provider: LlmProvider; model: string }> {
-  const config = options.config ?? getLlmConfig(options.env);
+  let config = options.config ?? getLlmConfig(options.env); if (config?.provider==="groq") config={...config,model:normalizeGroqModel(config.model)};
   if (!config) {
     throw new LlmError("No LLM API key configured (GROQ_API_KEY / GEMINI_API_KEY / OPENAI_API_KEY).");
   }
@@ -174,6 +185,10 @@ export async function chatJson<T>(
       return { value: parsed.data, provider: config.provider, model: config.model };
     } catch (err) {
       lastError = err;
+      if (attempt === 0 && config.provider === "groq" && err instanceof LlmError && err.status === 404 && config.model !== "openai/gpt-oss-20b") {
+        config = { ...config, model: "openai/gpt-oss-20b" };
+        continue;
+      }
       if (attempt === 0) await new Promise((r) => setTimeout(r, 400));
     } finally {
       clearTimeout(timer);

@@ -13,7 +13,7 @@ added in Vercel and the flow is smoke-tested end to end.
 | Groq Whisper voice fallback | `whisperConfigured` | `GROQ_API_KEY` (free tier; optional `GROQ_WHISPER_MODEL`), else `OPENAI_API_KEY` or self-hosted `WHISPER_API_URL` | Not configured until key added — TinyASR/browser voice is first, no TTS |
 | Email send (Brevo) | `brevoConfigured` | `BREVO_API_KEY` + verified-sender `MAIL_FROM` | Code ready; needs Brevo account + verified sender added in Vercel |
 | Gmail read/send | `gmailOAuthConfigured` | Google OAuth client + Gmail API enabled + per-workspace connect | Built: Services Email connect Gmail; tokens encrypted per workspace |
-| LLM (Groq free primary) | `llmConfigured`/`llmProvider` | `GROQ_API_KEY` (already used for Whisper; optional `GROQ_LLM_MODEL`), else Gemini/OpenAI | Groq llama-3.3-70b-versatile chat/extraction/negotiation when key present |
+| LLM (Groq free primary) | `llmConfigured`/`llmProvider` | `GROQ_API_KEY` (already used for Whisper; optional `GROQ_LLM_MODEL`), else Gemini/OpenAI | Groq openai/gpt-oss-120b chat/extraction/negotiation when key present |
 | Google sign-in | `/workspace` `google` flag | Google Cloud Web OAuth client: `AUTH_GOOGLE_ID` + `AUTH_GOOGLE_SECRET` in Vercel, redirect URI `https://vyapaarsetu-ai.vercel.app/api/auth/google/callback` | Not configured — button honestly disabled, email sign-in works |
 | WhatsApp drafts | `whatsappOwnerSendReady` | Nothing | Ready — draft plus `wa.me` link, owner taps send |
 
@@ -183,7 +183,7 @@ sending, templates and inbound webhooks.
 
 Extraction, negotiation and live workspace chat use Groq free tier first
 (`GROQ_API_KEY`, same key as Whisper, model `GROQ_LLM_MODEL` default
-`llama-3.3-70b-versatile`, OpenAI-compatible
+`openai/gpt-oss-120b`, OpenAI-compatible
 `https://api.groq.com/openai/v1/chat/completions`), else Gemini, else
 OpenAI. With no key, deterministic fallbacks run labelled. LLM never
 sends, buys or commits: drafts/approvals owner-gated, money maths

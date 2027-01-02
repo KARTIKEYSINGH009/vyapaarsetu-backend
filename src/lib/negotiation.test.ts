@@ -42,8 +42,8 @@ test("pooled minimum enforced: PackPro floor not eligible at 1,000 units", () =>
 
 test("provider selection: Groq free first, then Gemini, then OpenAI, else null", () => {
   assert.equal(getLlmConfig({ GROQ_API_KEY: "g", GEMINI_API_KEY: "x", OPENAI_API_KEY: "k" })?.provider, "groq");
-  assert.equal(getLlmConfig({ GROQ_API_KEY: "g" })?.model, "llama-3.3-70b-versatile");
-  assert.equal(getLlmConfig({ GROQ_API_KEY: "g", GROQ_LLM_MODEL: "llama-3.1-8b-instant" })?.model, "llama-3.1-8b-instant");
+  assert.equal(getLlmConfig({ GROQ_API_KEY: "g" })?.model, "openai/gpt-oss-120b");
+  assert.equal(getLlmConfig({ GROQ_API_KEY: "g", GROQ_LLM_MODEL: "openai/gpt-oss-20b" })?.model, "openai/gpt-oss-20b");
   assert.equal(getLlmConfig({})?.provider, undefined);
   assert.equal(getLlmConfig({ OPENAI_API_KEY: "k" })?.provider, "openai");
   assert.equal(
