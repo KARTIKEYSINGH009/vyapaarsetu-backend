@@ -835,10 +835,6 @@ export default function Board({
                     onClick={() =>
                       perform(async () => {
                         await request({ action: 'logout' })
-                        if ((await (await fetch('/workspace')).json()).google) {
-                          const { signOut } = await import('next-auth/react')
-                          await signOut({ redirect: false })
-                        }
                         location.replace('/')
                       })
                     }

@@ -14,6 +14,7 @@ added in Vercel and the flow is smoke-tested end to end.
 | Email send (Brevo) | `emailSendConfigured` | `BREVO_API_KEY` + verified-sender `MAIL_FROM` | Not configured — verification/reset/invite mail does not send until then |
 | Gmail read/send | `gmailReadConfigured` | Per-workspace Gmail OAuth (not built) | Disabled by design; a deployment-wide Gmail token is ignored |
 | LLM (Gemini/OpenAI) | `llmConfigured` | `GEMINI_API_KEY` or `OPENAI_API_KEY` (optional `GEMINI_MODEL`/`OPENAI_MODEL`) | Not configured — deterministic/scripted fallback, labelled |
+| Google sign-in | `/workspace` `google` flag | Google Cloud Web OAuth client: `AUTH_GOOGLE_ID` + `AUTH_GOOGLE_SECRET` in Vercel, redirect URI `https://vyapaarsetu-ai.vercel.app/api/auth/google/callback` | Not configured — button honestly disabled, email sign-in works |
 | WhatsApp drafts | `whatsappOwnerSendReady` | Nothing | Ready — draft plus `wa.me` link, owner taps send |
 
 Environment names and comments live in `.env.example`. Secrets belong

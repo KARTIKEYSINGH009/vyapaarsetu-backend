@@ -15,6 +15,7 @@ import { POST as register } from "@/app/api/auth/register/route";
 import { POST as login } from "@/app/api/auth/login/route";
 import { POST as logout } from "@/app/api/auth/logout/route";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { googleSignInConfigured } from "@/lib/google-oauth";
 import { draftEmail, integrationStatus, readGmailInbox, runObscuraResearch, sendEmail, toolsFromStatus, transcribeWithWhisper, validatePublicHttpsUrl, whatsappDraftLinks } from "@/lib/integrations";
 
 export const runtime = "nodejs";
@@ -86,7 +87,7 @@ export async function GET(req: Request) {
   if (term !== null)
     return Response.json(lookup(term), { headers: { "Cache-Control": "private, max-age=300" } });
   return Response.json(
-    { active: !!(await sessionFromCookies()), google: false },
+    { active: !!(await sessionFromCookies()), google: googleSignInConfigured() },
     { headers: { "Cache-Control": "private, no-store" } }
   );
 }

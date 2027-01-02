@@ -1,6 +1,6 @@
 'use client'
 import GoogleButton from './GoogleButton'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowRight, Eye, EyeOff } from 'lucide-react'
 import Theme from './Theme'
 import { Brand } from './Home'
@@ -10,6 +10,13 @@ export default function Account({ signup = false }: { signup?: boolean }) {
   const [show, toggle] = useState(false),
     [busy, set] = useState(false),
     [error, warn] = useState('')
+  useEffect(() => {
+    const google = new URLSearchParams(location.search).get('google')
+    if (google === 'not-configured') warn('Google sign-in is not set up yet. Use email below.')
+    else if (google === 'cancelled') warn('Google sign-in was cancelled. Use email below or retry.')
+    else if (google === 'expired') warn('Google sign-in expired. Please retry.')
+    else if (google) warn('Google sign-in did not complete. Use email below or retry.')
+  }, [])
   return (
     <main className="grid min-h-dvh lg:grid-cols-2 p-4 md:p-6 gap-6">
       <section className="flex flex-col items-start p-3 md:p-7">
