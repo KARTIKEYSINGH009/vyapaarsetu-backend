@@ -11,9 +11,9 @@ added in Vercel and the flow is smoke-tested end to end.
 |---|---|---|---|
 | Agent browser | `browserConfigured` | Hyperbrowser free credits (`HYPERBROWSER_API_KEY`) primary; Obscura on Render Free backup; Browserless last | Obscura configured in production; Hyperbrowser key pending signup |
 | Groq Whisper voice fallback | `whisperConfigured` | `GROQ_API_KEY` (free tier; optional `GROQ_WHISPER_MODEL`), else `OPENAI_API_KEY` or self-hosted `WHISPER_API_URL` | Not configured until key added — TinyASR/browser voice is first, no TTS |
-| Email send (Brevo) | `emailSendConfigured` | `BREVO_API_KEY` + verified-sender `MAIL_FROM` | Not configured — verification/reset/invite mail does not send until then |
-| Gmail read/send | `gmailReadConfigured` | Per-workspace Gmail OAuth (not built) | Disabled by design; a deployment-wide Gmail token is ignored |
-| LLM (Gemini/OpenAI) | `llmConfigured` | `GEMINI_API_KEY` or `OPENAI_API_KEY` (optional `GEMINI_MODEL`/`OPENAI_MODEL`) | Not configured — deterministic/scripted fallback, labelled |
+| Email send (Brevo) | `brevoConfigured` | `BREVO_API_KEY` + verified-sender `MAIL_FROM` | Code ready; needs Brevo account + verified sender added in Vercel |
+| Gmail read/send | `gmailOAuthConfigured` | Google OAuth client + Gmail API enabled + per-workspace connect | Built: Services Email connect Gmail; tokens encrypted per workspace |
+| LLM (Groq free primary) | `llmConfigured`/`llmProvider` | `GROQ_API_KEY` (already used for Whisper; optional `GROQ_LLM_MODEL`), else Gemini/OpenAI | Groq llama-3.3-70b-versatile chat/extraction/negotiation when key present |
 | Google sign-in | `/workspace` `google` flag | Google Cloud Web OAuth client: `AUTH_GOOGLE_ID` + `AUTH_GOOGLE_SECRET` in Vercel, redirect URI `https://vyapaarsetu-ai.vercel.app/api/auth/google/callback` | Not configured — button honestly disabled, email sign-in works |
 | WhatsApp drafts | `whatsappOwnerSendReady` | Nothing | Ready — draft plus `wa.me` link, owner taps send |
 
@@ -149,9 +149,19 @@ MAIL_FROM_NAME=VyapaarSetu
 ```
 
 Brevo transactional email sends; it does not read a normal inbox. Gmail
-reading and Gmail sending are disabled until each workspace connects its own
-OAuth account. A deployment-wide Gmail refresh token must not be used,
-because every tenant would otherwise read or send as the same mailbox.
+read/send is per-workspace OAuth: signed-in owner opens Services, Email,
+connect Gmail (`/api/integrations/gmail`), Google consent with
+`gmail.readonly` + `gmail.send`, callback stores encrypted refresh token
+bound to that workspace only. Approved drafts send from connected Gmail
+first, Brevo backup/transactional. Inbox sync stores messages scoped to
+workspace. Deployment-wide Gmail token never used. Google Cloud: enable
+Gmail API, add redirect URI
+`https://vyapaarsetu-ai.vercel.app/api/integrations/gmail/callback` to same
+Web OAuth client, publish consent or add test users (Gmail scopes are
+sensitive; unverified app warning/test-user limit until verified).
+Brevo: free account, verify sender/domain, create API key, set
+`BREVO_API_KEY` + `MAIL_FROM` in Vercel production, redeploy, verify one
+approved draft and one password-reset mail.
 
 Secrets belong only in deployment environment variables, never in Git.
 
@@ -169,11 +179,12 @@ No fake WhatsApp API sending is used. Pico saves a draft in
 A WhatsApp Business Platform number is only needed later for automated API
 sending, templates and inbound webhooks.
 
-## LLM (Gemini or OpenAI)
+## LLM (Groq free primary, Gemini/OpenAI backup)
 
-Extraction, negotiation and live chat use `GEMINI_API_KEY` first, else
-`OPENAI_API_KEY` (`GEMINI_MODEL`/`OPENAI_MODEL` override the default
-models). With no key, the deterministic money engine and scripted
-fallbacks run and stay labelled as such; nothing claims to be a live
-LLM specialist. Adding a key is not enough on its own: evaluate the
-live answers before presenting them as connected.
+Extraction, negotiation and live workspace chat use Groq free tier first
+(`GROQ_API_KEY`, same key as Whisper, model `GROQ_LLM_MODEL` default
+`llama-3.3-70b-versatile`, OpenAI-compatible
+`https://api.groq.com/openai/v1/chat/completions`), else Gemini, else
+OpenAI. With no key, deterministic fallbacks run labelled. LLM never
+sends, buys or commits: drafts/approvals owner-gated, money maths
+deterministic. Free-tier 429s surface as retry guidance.

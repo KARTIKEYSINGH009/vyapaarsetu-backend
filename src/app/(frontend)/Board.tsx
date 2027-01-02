@@ -351,11 +351,11 @@ export default function Board({
     }
   }
   const services = [
-    ['chat', 'Business chat', 'OpenAI compatible'],
+    ['chat', 'Business chat', serviceStatus.chat?.provider || 'Groq LLM free tier'],
     ['browser', 'Agent browser', serviceStatus.browser?.provider || 'Hyperbrowser · Obscura backup'],
     ['voice', 'Voice', serviceStatus.voice?.provider || 'TinyASR first · Groq Whisper fallback'],
     ['whatsapp', 'WhatsApp drafts', serviceStatus.whatsapp?.provider || 'wa.me · you tap send'],
-    ['email', 'Email', serviceStatus.email?.provider || 'Brevo send · Gmail read'],
+    ['email', 'Email', serviceStatus.email?.provider || 'Gmail OAuth · Brevo send'],
     ['payment', 'Payments', 'Human only'],
   ]
   function researchWithBrowser() {
@@ -381,6 +381,13 @@ export default function Board({
     if (tool === 'browser') return openPanel('Browser')
     return perform(async () => {
       if (tool === 'email') {
+        const choice = prompt('Type: connect Gmail, read inbox, or send email', 'send email')
+        if (!choice) return
+        if (/connect/i.test(choice)) { location.href = '/api/integrations/gmail'; return }
+        if (/read|inbox/i.test(choice)) {
+          const inbox = await request({ action: 'service', tool: 'emailRead' })
+          return tell(inbox.text)
+        }
         const to = prompt('Recipient email'),
           subject = prompt('Email subject'),
           body = prompt('Email message')

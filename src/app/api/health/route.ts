@@ -16,11 +16,14 @@ function readiness() {
     emailConfigured: integrations.email.configured,
     emailSendConfigured: integrations.email.configured,
     emailReadConfigured: integrations.emailRead.configured,
-    // Gmail read/send stays false until per-workspace OAuth exists;
-    // a deployment-wide Gmail token is never accepted.
+    // Gmail OAuth app configured; each workspace must still connect its
+    // own mailbox. A deployment-wide Gmail token is never accepted.
     gmailReadConfigured: integrations.emailRead.configured,
+    gmailOAuthConfigured: integrations.emailRead.configured,
+    brevoConfigured: Boolean(process.env.BREVO_API_KEY && process.env.MAIL_FROM),
     whatsappOwnerSendReady: integrations.whatsapp.configured,
-    llmConfigured: Boolean(process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY),
+    llmConfigured: Boolean(process.env.GROQ_API_KEY || process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY),
+    llmProvider: process.env.GROQ_API_KEY ? "groq" : process.env.GEMINI_API_KEY ? "gemini" : process.env.OPENAI_API_KEY ? "openai" : null,
   };
 }
 

@@ -16,7 +16,9 @@ import { POST as login } from "@/app/api/auth/login/route";
 import { POST as logout } from "@/app/api/auth/logout/route";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { googleSignInConfigured } from "@/lib/google-oauth";
-import { draftEmail, integrationStatus, readGmailInbox, runObscuraResearch, sendEmail, toolsFromStatus, transcribeWithWhisper, validatePublicHttpsUrl, whatsappDraftLinks } from "@/lib/integrations";
+import { draftEmail, integrationStatus, runObscuraResearch, sendEmail, toolsFromStatus, transcribeWithWhisper, validatePublicHttpsUrl, whatsappDraftLinks } from "@/lib/integrations";
+import { decryptToken, encryptToken, readGmailInbox, refreshGmailAccessToken, sendGmailEmail } from "@/lib/gmail";
+import { chatText, getLlmConfig } from "@/lib/llm";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -82,6 +84,20 @@ async function publishProfileListings(
     matchCount: supplyMatches.matches.length + demandMatches.matches.length,
     simulated: false,
   };
+}
+
+async function gmailConnection(ws: string) {
+  const rows: any = await getDb().execute(sql`select * from integration_gmail_connections where workspace_id=${ws} limit 1`);
+  return (Array.isArray(rows) ? rows[0] : rows?.rows?.[0]) ?? null;
+}
+async function gmailAccessToken(ws: string): Promise<{ token: string; email: string } | null> {
+  const conn = await gmailConnection(ws);
+  if (!conn) return null;
+  if (conn.access_token_enc && conn.access_expires_at && new Date(conn.access_expires_at).getTime() > Date.now() + 60000)
+    return { token: decryptToken(conn.access_token_enc), email: conn.email };
+  const refreshed = await refreshGmailAccessToken(decryptToken(conn.refresh_token_enc));
+  await getDb().execute(sql`update integration_gmail_connections set access_token_enc=${encryptToken(refreshed.accessToken)}, access_expires_at=${refreshed.expiresAt.toISOString()}, updated_at=now() where workspace_id=${ws}`);
+  return { token: refreshed.accessToken, email: conn.email };
 }
 
 export async function GET(req: Request) {
@@ -199,14 +215,35 @@ export async function POST(req: Request) {
     }
     if (action === "service") {
       const tool = text(data.tool);
-      if (!["status", "browser", "voice", "emailDraft", "email", "emailSend", "emailSync", "emailRead", "whatsappDraft", "whatsapp"].includes(tool))
+      if (!["status", "chat", "browser", "voice", "emailDraft", "email", "emailSend", "emailSync", "emailRead", "whatsappDraft", "whatsapp"].includes(tool))
         return fail("Unknown service tool.");
-      if (tool === "status")
-        return Response.json({ userId: uid, tools: toolsFromStatus(), services: integrationStatus() });
+      if (tool === "status") {
+        const services: any = integrationStatus();
+        const tools: any = toolsFromStatus();
+        const conn = await gmailConnection(ws).catch(() => null);
+        if (conn) {
+          services.email = { configured: true, provider: "Gmail connected · Brevo backup", detail: `Gmail connected for this workspace (${conn.email}). Approved drafts send from your mailbox; inbox reading is workspace-only.` };
+          services.emailRead = { configured: true, provider: "Gmail OAuth (per workspace)", detail: `Reading ${conn.email} for this workspace only.` };
+          tools.email = true; tools.emailRead = true;
+        }
+        return Response.json({ userId: uid, tools, services, gmailConnected: Boolean(conn), gmailEmail: conn?.email ?? null });
+      }
       const limit = await checkRateLimit({ bucketKey: `integration:${ws}:${tool}`, limit: 30, windowSeconds: 3600 });
       if (!limit.allowed) return fail("Service limit reached for this hour.", 429);
       const db = getDb();
       try {
+        if (tool === "chat") {
+          if (!getLlmConfig()) return fail("Live LLM chat is not connected. Guided mode is active.", 503);
+          const rawMessages = Array.isArray(data.messages) ? data.messages.slice(-8) : [];
+          const transcript = rawMessages.map((m: any) => `${m?.role === "assistant" ? "Agent" : "Owner"}: ${text(m?.content).slice(0, 2000)}`).filter((l: string) => l.length > 7).join("\n");
+          if (!transcript) return fail("Send a message first.");
+          const profile = state.profile as any;
+          const result = await chatText({
+            system: `You are the VyapaarSetu agent team (Echo finds customers/suppliers, Pico drafts, Kito leads, Moss connects supply and demand, Aster blocks hidden costs, Tally checks maths) for any business. Business Bridge: connect supply and demand, find potential customers/suppliers/partners, do business work with owner approval. Never invent prices, customers, suppliers or savings; unknown facts must be asked for. Simulated matches stay labelled simulated. Money maths must be exact; only worked-example saving is ₹1,100. Interface English. Short, concrete, next step clear.`,
+            user: `Business profile: ${profile ? JSON.stringify(profile).slice(0, 1500) : "not completed"}\nPreferences: ${text(data.preferences).slice(0, 500)}\nConversation:\n${transcript}`,
+          });
+          return Response.json({ ok: true, text: result.text, provider: result.provider, model: result.model });
+        }
         if (tool === "browser") {
           if (data.confirm !== true) return fail("Approve this read-only browser research first.");
           const url = validatePublicHttpsUrl(text(data.url)).toString();
@@ -247,7 +284,10 @@ export async function POST(req: Request) {
           if (!claimedRows?.length) return fail("This email is already being sent or was sent.", 409);
           let sent;
           try {
-            sent = await sendEmail({ to: draft.recipient, subject: draft.subject, body: draft.body });
+            const gmail = await gmailAccessToken(ws).catch(() => null);
+            sent = gmail
+              ? await sendGmailEmail(gmail.token, { to: draft.recipient, subject: draft.subject, body: draft.body })
+              : await sendEmail({ to: draft.recipient, subject: draft.subject, body: draft.body });
           } catch (error) {
             await db.execute(sql`update integration_email_drafts set status='draft_awaiting_approval', updated_at=now() where id=${draftId} and workspace_id=${ws} and status='sending'`);
             throw error;
@@ -256,7 +296,16 @@ export async function POST(req: Request) {
           return Response.json({ ok: true, draftId, ...sent, text: `Email sent through ${sent.provider}.` });
         }
         if (tool === "emailSync" || tool === "emailRead") {
-          return fail("Inbox reading is disabled until per-workspace Gmail OAuth is connected.", 503);
+          const gmail = await gmailAccessToken(ws);
+          if (!gmail) return fail("Connect Gmail for this workspace in Services first.", 503);
+          const messages = await readGmailInbox(gmail.token, 10);
+          for (const m of messages) {
+            await db.execute(sql`insert into integration_email_messages (id, workspace_id, provider, provider_message_id, thread_id, sender, recipient, subject, snippet, body, received_at)
+              values (${`gmail-${ws}-${m.id}`.slice(0, 180)}, ${ws}, 'gmail', ${m.id}, ${m.threadId}, ${m.sender.slice(0,300)}, ${m.recipient.slice(0,300)}, ${m.subject.slice(0,300)}, ${m.snippet.slice(0,1000)}, ${m.body}, ${m.receivedAt})
+              on conflict (workspace_id, provider, provider_message_id) do update set snippet=excluded.snippet, body=excluded.body`);
+          }
+          const summary = messages.slice(0, 5).map((m) => `• ${m.subject || "(no subject)"} — ${m.sender}`).join("\n");
+          return Response.json({ ok: true, count: messages.length, messages: messages.map(({ body, ...rest }) => rest), text: messages.length ? `Latest ${messages.length} Gmail messages for ${gmail.email}:\n${summary}` : `No Gmail messages found for ${gmail.email}.` });
         }
         if (tool === "whatsappDraft" || tool === "whatsapp") {
           const body = text(data.body) || text(data.message);

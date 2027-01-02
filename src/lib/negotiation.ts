@@ -7,13 +7,13 @@ import {
 import { DEMO, INJECTION_MESSAGE } from "./demo-data";
 import { landedCostPaise, checkCeiling, savingVsCeiling, formatRupees } from "./money";
 import { screenQuote, screenSupplierMessage } from "./guard";
-import { chatJson, getLlmConfig, type LlmProvider } from "./llm";
+import { chatJson, getLlmConfig, llmProviderLabel, type LlmProvider } from "./llm";
 
 /**
  * Real LLM agent negotiation over simulated supplier personas.
  *
  * Honest labels: suppliers are simulated personas (labelled simulated in
- * DB/API/UI). When GEMINI_API_KEY / OPENAI_API_KEY is set, the Negotiator
+ * DB/API/UI). When GROQ_API_KEY (free primary) / GEMINI_API_KEY / OPENAI_API_KEY is set, the Negotiator
  * and supplier agents reason live via that LLM. With no key, a deterministic
  * scripted negotiation runs and is labelled provider="fallback" everywhere —
  * never presented as LLM output.
@@ -27,7 +27,7 @@ import { chatJson, getLlmConfig, type LlmProvider } from "./llm";
 export type NegotiationProvider = LlmProvider | "fallback";
 
 export const FALLBACK_LABEL =
-  "Scripted fallback — add GEMINI_API_KEY for live LLM negotiation";
+  "Scripted fallback — add GROQ_API_KEY for live LLM negotiation";
 export const SIMULATED_SUPPLIER_LABEL =
   "Simulated supplier personas — negotiation reasoning is live only when an LLM key is set";
 
@@ -502,7 +502,7 @@ export async function runNegotiationCore(options: CoreOptions = {}): Promise<Neg
   const providerLabel =
     provider === "fallback"
       ? FALLBACK_LABEL
-      : `Live LLM negotiation · ${provider === "gemini" ? "Gemini" : "OpenAI"}${llmModel ? ` (${llmModel})` : ""}` +
+      : `Live LLM negotiation · ${llmProviderLabel(provider)}${llmModel ? ` (${llmModel})` : ""}` +
         (usedFallback ? " · some rounds used the scripted fallback (LLM error)" : "");
 
   // Stable order for display: round, then supplier persona order, then speaker.
@@ -613,7 +613,7 @@ export async function getLatestNegotiation() {
       persisted: true,
       provider: (config?.provider ?? "fallback") as NegotiationProvider,
       providerLabel: config
-        ? `Live LLM negotiation ready · ${config.provider === "gemini" ? "Gemini" : "OpenAI"} (${config.model})`
+        ? `Live LLM negotiation ready · ${llmProviderLabel(config.provider)} (${config.model})`
         : FALLBACK_LABEL,
       model: config?.model ?? null,
       simulated: true as const,
@@ -693,7 +693,7 @@ export async function getLatestNegotiation() {
     providerLabel:
       provider === "fallback"
         ? FALLBACK_LABEL
-        : `Live LLM negotiation · ${provider === "gemini" ? "Gemini" : "OpenAI"}`,
+        : `Live LLM negotiation · ${llmProviderLabel(provider)}`,
     model: null,
     simulated: true as const,
     simulatedLabel: SIMULATED_SUPPLIER_LABEL,

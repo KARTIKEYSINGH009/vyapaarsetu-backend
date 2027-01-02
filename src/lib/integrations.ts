@@ -11,9 +11,11 @@
  *   is the explicit server fallback (GROQ_API_KEY, free tier); a
  *   self-hosted WHISPER_API_URL or OPENAI_API_KEY can stand in instead.
  *   Speech-to-text only: no text-to-speech anywhere.
- * - Email sending uses Brevo (transactional) or Gmail OAuth. Reading email
- *   requires Gmail OAuth; Brevo transactional sending alone cannot read an
- *   inbox. Drafts are persisted and sending requires owner approval.
+ * - Email: Brevo transactional send (verified sender) and/or per-workspace
+ *   per-workspace Gmail OAuth read+send (src/lib/gmail.ts, tokens encrypted per workspace).
+ *   Drafts are persisted and sending requires owner approval of exact draft.
+ * - LLM: Groq free tier primary (same GROQ_API_KEY as Whisper), then Gemini,
+ *   then OpenAI; deterministic fallback labelled when no key.
  * - Without a WhatsApp Business number there is no API sending. We create a
  *   draft plus a wa.me deep link; the owner taps send from their own number.
  */
@@ -37,9 +39,11 @@ export function integrationStatus(env: Record<string,string|undefined> = process
   const groqWhisper = Boolean(env.GROQ_API_KEY);
   const whisper = Boolean(groqWhisper || env.OPENAI_API_KEY || env.WHISPER_API_URL);
   const brevo = Boolean(env.BREVO_API_KEY && env.MAIL_FROM);
-  // A deployment-wide Gmail token would let every workspace read/send as one
-  // mailbox. Gmail stays disabled until per-workspace OAuth connections exist.
-  const gmail = false;
+  // Gmail OAuth app configured (same Google client as sign-in). Actual
+  // read/send also needs that workspace to connect its own mailbox;
+  // a deployment-wide Gmail token is never accepted.
+  const gmailApp = Boolean((env.AUTH_GOOGLE_ID || env.GOOGLE_CLIENT_ID) && (env.AUTH_GOOGLE_SECRET || env.GOOGLE_CLIENT_SECRET));
+  const llm = Boolean(env.GROQ_API_KEY || env.GEMINI_API_KEY || env.OPENAI_API_KEY);
   return {
     browser: {
       configured: hyperbrowser || browserless || obscura,
@@ -65,17 +69,28 @@ export function integrationStatus(env: Record<string,string|undefined> = process
         ? `On-device voice first. ${groqWhisper ? "Groq Whisper" : "Whisper"} fallback is configured for recordings you approve sending. Text replies only, no text-to-speech.`
         : "TinyASR/browser dictation on this device. Groq Whisper fallback needs GROQ_API_KEY.",
     } satisfies ServiceStatus,
+    chat: {
+      configured: llm,
+      provider: env.GROQ_API_KEY ? "Groq LLM (free tier)" : env.GEMINI_API_KEY ? "Gemini" : env.OPENAI_API_KEY ? "OpenAI" : "Guided deterministic mode",
+      detail: llm
+        ? "Live LLM chat, extraction and negotiation. Drafts only; sending or spending still needs your approval."
+        : "No LLM key. Guided deterministic responses, labelled as such.",
+    } satisfies ServiceStatus,
     email: {
-      configured: brevo,
-      provider: brevo ? "Brevo" : "Brevo",
+      configured: brevo || gmailApp,
+      provider: brevo ? "Brevo send · Gmail OAuth read/send" : "Gmail OAuth read/send",
       detail: brevo
-        ? "Brevo can send approved drafts. Inbox reading needs per-workspace Gmail OAuth."
-        : "Not connected. Add Brevo for sending. Gmail reading needs per-workspace OAuth.",
+        ? "Brevo sends approved drafts from the verified sender. Connect Gmail per workspace to read and send from your own mailbox."
+        : gmailApp
+          ? "Connect Gmail for this workspace to read and send approved drafts. Brevo verified sender not added yet."
+          : "Not connected. Add Brevo verified sender, or configure Google OAuth for per-workspace Gmail.",
     } satisfies ServiceStatus,
     emailRead: {
-      configured: gmail,
-      provider: "Gmail OAuth",
-      detail: "Disabled until per-workspace Gmail OAuth is connected; a shared mailbox token is never used.",
+      configured: gmailApp,
+      provider: "Gmail OAuth (per workspace)",
+      detail: gmailApp
+        ? "Connect Gmail in Services; each workspace reads only its own mailbox. A shared mailbox token is never used."
+        : "Google OAuth app not configured; inbox reading unavailable.",
     } satisfies ServiceStatus,
     whatsapp: {
       configured: true,
@@ -89,7 +104,7 @@ export function integrationStatus(env: Record<string,string|undefined> = process
 export function toolsFromStatus(env: Record<string,string|undefined> = process.env) {
   const s = integrationStatus(env);
   return {
-    chat: false,
+    chat: s.chat.configured,
     browser: s.browser.configured,
     voice: s.voice.configured,
     whatsapp: true,
@@ -144,11 +159,10 @@ export function draftEmail(input: { to: string; subject: string; body: string })
   return { to, subject, body, status: "draft_awaiting_approval" as const };
 }
 
-export async function sendEmail(input: { to: string; subject: string; body: string }) {
+export async function sendEmail(input: { to: string; subject: string; body: string }, env: Record<string,string|undefined> = process.env, fetchImpl: typeof fetch = fetch) {
   const draft = draftEmail(input);
-  const env = process.env;
   if (env.BREVO_API_KEY && env.MAIL_FROM) {
-    const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+    const res = await fetchImpl("https://api.brevo.com/v3/smtp/email", {
       signal: AbortSignal.timeout(15000),
       method: "POST",
       headers: { "content-type": "application/json", "api-key": env.BREVO_API_KEY },
@@ -159,31 +173,13 @@ export async function sendEmail(input: { to: string; subject: string; body: stri
         textContent: draft.body,
       }),
     });
-    if (!res.ok) throw new Error(`Brevo send failed (${res.status}).`);
+    if (!res.ok) throw new Error(res.status===401||res.status===403 ? "Brevo API key or verified sender was rejected. Check BREVO_API_KEY and MAIL_FROM." : `Brevo send failed (${res.status}).`);
     const data = (await res.json().catch(() => ({}))) as { messageId?: string };
     return { sent: true, provider: "brevo", providerMessageId: data.messageId ?? null };
   }
-  throw new Error("Email sending is not connected. Add Brevo with a verified sender.");
+  throw new Error("Email sending is not connected. Connect Gmail for this workspace, or add Brevo with a verified sender.");
 }
 
-function decodeGmailBody(data?: string) {
-  if (!data) return "";
-  return Buffer.from(data.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8");
-}
-
-function gmailText(payload: any): string {
-  if (!payload) return "";
-  if (payload.mimeType === "text/plain" && payload.body?.data) return decodeGmailBody(payload.body.data);
-  for (const part of payload.parts ?? []) {
-    const text = gmailText(part);
-    if (text) return text;
-  }
-  return payload.body?.data ? decodeGmailBody(payload.body.data).replace(/<[^>]+>/g, " ") : "";
-}
-
-export async function readGmailInbox(_limit = 10): Promise<never> {
-  throw new Error("Inbox reading is disabled until per-workspace Gmail OAuth is connected.");
-}
 
 export type WhisperProvider = "groq-whisper" | "whisper-local" | "whisper-api";
 

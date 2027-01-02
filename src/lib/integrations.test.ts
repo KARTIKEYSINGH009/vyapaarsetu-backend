@@ -6,6 +6,7 @@ import {
   createHyperbrowserSession,
   stopHyperbrowserSession,
   draftEmail,
+  sendEmail,
   integrationStatus,
   normalizePhone,
   obscuraConnectionConfig,
@@ -39,14 +40,16 @@ test("integration status detects configured providers", () => {
     GOOGLE_CLIENT_SECRET: "secret",
   };
   assert.deepEqual(toolsFromStatus(env), {
-    chat: false,
+    chat: true,
     browser: true,
     voice: true,
     whatsapp: true,
     email: true,
-    emailRead: false,
+    emailRead: true,
     payment: false,
   });
+  assert.equal(integrationStatus({ GROQ_API_KEY: "gsk-test" }).chat.provider, "Groq LLM (free tier)");
+  assert.equal(toolsFromStatus({ GROQ_API_KEY: "gsk-test" }).chat, true);
 });
 
 test("Obscura token travels in Bearer header, never the URL", () => {
@@ -236,4 +239,16 @@ test("Groq Whisper is the server fallback behind TinyASR, no TTS", async () => {
     /rate limit/,
   );
   await assert.rejects(transcribeWithWhisper(audio, undefined, {}), /GROQ_API_KEY/);
+});
+
+test("Brevo send uses verified sender and honest rejection", async () => {
+  let seen: any;
+  const ok = await sendEmail({ to: "a@b.com", subject: "Hi", body: "Body" },
+    { BREVO_API_KEY: "xkeysib-test", MAIL_FROM: "hello@vyapaarsetu.example", MAIL_FROM_NAME: "VyapaarSetu" },
+    async (input: any, init: any = {}) => { seen = { url: String(input), headers: init.headers, body: JSON.parse(init.body) }; return new Response('{"messageId":"m1"}', { status: 201 }); });
+  assert.equal(ok.provider, "brevo"); assert.equal(seen.url, "https://api.brevo.com/v3/smtp/email");
+  assert.equal(seen.body.sender.email, "hello@vyapaarsetu.example");
+  await assert.rejects(sendEmail({ to: "a@b.com", subject: "Hi", body: "B" }, { BREVO_API_KEY: "bad", MAIL_FROM: "h@x.example" },
+    async () => new Response("no", { status: 401 })), /verified sender was rejected/);
+  await assert.rejects(sendEmail({ to: "a@b.com", subject: "Hi", body: "B" }, {}), /Connect Gmail/);
 });

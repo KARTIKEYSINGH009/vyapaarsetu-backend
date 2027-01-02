@@ -82,7 +82,7 @@ test('provider readiness and production runbook are documented', () => {
   const env = read('.env.example')
   for (const key of [
     'HYPERBROWSER_API_KEY', 'BROWSERLESS_TOKEN', 'BROWSERLESS_CDP_URL', 'OBSCURA_CDP_URL', 'OBSCURA_CDP_TOKEN', 'GROQ_API_KEY', 'GROQ_WHISPER_MODEL', 'WHISPER_API_URL', 'WHISPER_API_KEY',
-    'BREVO_API_KEY', 'MAIL_FROM', 'GEMINI_API_KEY', 'OPENAI_API_KEY',
+    'BREVO_API_KEY', 'MAIL_FROM', 'GEMINI_API_KEY', 'OPENAI_API_KEY', 'GROQ_LLM_MODEL',
   ]) {
     assert.match(env, new RegExp(`^${key}=`, 'm'), key)
   }
@@ -90,7 +90,8 @@ test('provider readiness and production runbook are documented', () => {
   // may be offered as configuration, in env example or code.
   assert.doesNotMatch(env, /^GMAIL_(REFRESH|ACCESS)_TOKEN=/m)
   assert.doesNotMatch(read('src/lib/integrations.ts'), /GMAIL_REFRESH_TOKEN|gmailAccessToken/)
-  assert.match(read('docs/INTEGRATIONS.md'), /Not configured/)
+  assert.match(read('docs/INTEGRATIONS.md'), /Groq free primary/)
+  assert.match(read('docs/INTEGRATIONS.md'), /per-workspace OAuth/)
   assert.match(read('docs/REPOSITORIES.md'), /no mirror commits/i)
   assert.match(read('docs/PRODUCTION.md'), /GitHub web UI/)
   const ci = read('.github/workflows/ci.yml')

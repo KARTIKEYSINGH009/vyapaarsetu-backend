@@ -3,17 +3,18 @@ import { z } from "zod";
 /**
  * LLM provider layer. Plain fetch, no SDK.
  *
- * - GEMINI_API_KEY set  -> Gemini (generativelanguage.googleapis.com),
- *   model from GEMINI_MODEL (default gemini-2.5-flash).
- * - else OPENAI_API_KEY -> OpenAI chat completions,
- *   model from OPENAI_MODEL (default gpt-4o-mini).
+ * - GROQ_API_KEY set    -> Groq free tier (api.groq.com, OpenAI-compatible),
+ *   model from GROQ_LLM_MODEL (default llama-3.3-70b-versatile).
+ * - else GEMINI_API_KEY -> Gemini, model from GEMINI_MODEL.
+ * - else OPENAI_API_KEY -> OpenAI chat completions.
  * - neither             -> null; callers must use their honest fallback.
  *
  * Keys are read from the environment at call time and never logged.
  * Responses are structured JSON, validated with zod by the caller schema.
  */
 
-export type LlmProvider = "gemini" | "openai";
+export type LlmProvider = "groq" | "gemini" | "openai";
+export const llmProviderLabel = (p: LlmProvider) => p === "groq" ? "Groq" : p === "gemini" ? "Gemini" : "OpenAI";
 
 export interface LlmConfig {
   provider: LlmProvider;
@@ -24,6 +25,8 @@ export interface LlmConfig {
 type Env = Record<string, string | undefined>;
 
 export function getLlmConfig(env: Env = process.env): LlmConfig | null {
+  const groqKey = env.GROQ_API_KEY?.trim();
+  if (groqKey) return { provider: "groq", model: env.GROQ_LLM_MODEL?.trim() || "llama-3.3-70b-versatile", apiKey: groqKey };
   const geminiKey = env.GEMINI_API_KEY?.trim();
   if (geminiKey) {
     return {
@@ -105,14 +108,15 @@ async function callGemini(
   return text;
 }
 
-async function callOpenAi(
+async function callOpenAiCompatible(
   config: LlmConfig,
   system: string,
   user: string,
   signal: AbortSignal,
   fetchImpl: typeof fetch,
 ): Promise<string> {
-  const res = await fetchImpl("https://api.openai.com/v1/chat/completions", {
+  const endpoint = config.provider === "groq" ? "https://api.groq.com/openai/v1/chat/completions" : "https://api.openai.com/v1/chat/completions";
+  const res = await fetchImpl(endpoint, {
     method: "POST",
     signal,
     headers: {
@@ -130,12 +134,12 @@ async function callOpenAi(
       ],
     }),
   });
-  if (!res.ok) throw new LlmError(`OpenAI request failed (HTTP ${res.status}).`);
+  if (!res.ok) throw new LlmError(res.status===429 ? `${llmProviderLabel(config.provider)} free-tier rate limit reached. Retry shortly.` : `${llmProviderLabel(config.provider)} request failed (HTTP ${res.status}).`);
   const data = (await res.json()) as {
     choices?: Array<{ message?: { content?: string } }>;
   };
   const text = data.choices?.[0]?.message?.content;
-  if (!text) throw new LlmError("OpenAI returned an empty response.");
+  if (!text) throw new LlmError(`${llmProviderLabel(config.provider)} returned an empty response.`);
   return text;
 }
 
@@ -149,7 +153,7 @@ export async function chatJson<T>(
 ): Promise<{ value: T; provider: LlmProvider; model: string }> {
   const config = options.config ?? getLlmConfig(options.env);
   if (!config) {
-    throw new LlmError("No LLM API key configured (GEMINI_API_KEY / OPENAI_API_KEY).");
+    throw new LlmError("No LLM API key configured (GROQ_API_KEY / GEMINI_API_KEY / OPENAI_API_KEY).");
   }
   const fetchImpl = options.fetchImpl ?? fetch;
   const timeoutMs = options.timeoutMs ?? 20_000;
@@ -162,7 +166,7 @@ export async function chatJson<T>(
       const text =
         config.provider === "gemini"
           ? await callGemini(config, options.system, options.user, controller.signal, fetchImpl)
-          : await callOpenAi(config, options.system, options.user, controller.signal, fetchImpl);
+          : await callOpenAiCompatible(config, options.system, options.user, controller.signal, fetchImpl);
       const parsed = schema.safeParse(extractJson(text));
       if (!parsed.success) {
         throw new LlmError(`LLM JSON did not match the expected shape: ${parsed.error.message}`);
@@ -178,4 +182,10 @@ export async function chatJson<T>(
   throw lastError instanceof LlmError
     ? lastError
     : new LlmError("LLM request failed after one retry.");
+}
+
+export async function chatText(options: { system: string; user: string; timeoutMs?: number; fetchImpl?: typeof fetch; env?: Env }): Promise<{ text: string; provider: LlmProvider; model: string }> {
+  const schema = z.object({ reply: z.string().min(1).max(6000) });
+  const r = await chatJson(schema, { ...options, system: options.system + "\nReply as JSON only: {\"reply\":\"...\"}. Never claim you sent, bought, paid or committed anything; those need explicit owner approval." });
+  return { text: r.value.reply, provider: r.provider, model: r.model };
 }

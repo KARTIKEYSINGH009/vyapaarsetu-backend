@@ -375,6 +375,12 @@ const INTEGRATION_DDL: string[] = [
     recipient text NOT NULL DEFAULT '', body text NOT NULL, status text NOT NULL DEFAULT 'draft_owner_send',
     created_at timestamptz NOT NULL DEFAULT now())`,
   `CREATE INDEX IF NOT EXISTS integration_message_drafts_ws_idx ON integration_message_drafts (workspace_id, created_at)`,
+  `CREATE TABLE IF NOT EXISTS integration_gmail_connections (
+    workspace_id text PRIMARY KEY REFERENCES workspaces(id) ON DELETE cascade,
+    user_id text NOT NULL REFERENCES users(id) ON DELETE cascade,
+    email text NOT NULL, refresh_token_enc text NOT NULL, access_token_enc text,
+    access_expires_at timestamptz, scopes text NOT NULL DEFAULT '',
+    created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())`,
 ];
 
 let initialised: Promise<void> | null = null;
@@ -385,10 +391,10 @@ async function initialiseOnce(): Promise<void> {
   // ~70 DDL statements + seed on every cold serverless instance.
   try {
     const probe: any = await db.execute(
-      sql`select to_regclass('public.agent_workspace_chats') as chats, to_regclass('public.users') as users, to_regclass('public.suppliers') as suppliers, to_regclass('public.listings_needs') as needs, to_regclass('public.listings_offers') as offers, to_regclass('public.bridge_matches') as matches, to_regclass('public.background_jobs') as jobs, to_regclass('public.figma_workspace_state') as figma_state, to_regclass('public.contact_messages') as contact_messages, to_regclass('public.integration_browser_jobs') as integration_browser, to_regclass('public.integration_email_drafts') as integration_email`,
+      sql`select to_regclass('public.agent_workspace_chats') as chats, to_regclass('public.users') as users, to_regclass('public.suppliers') as suppliers, to_regclass('public.listings_needs') as needs, to_regclass('public.listings_offers') as offers, to_regclass('public.bridge_matches') as matches, to_regclass('public.background_jobs') as jobs, to_regclass('public.figma_workspace_state') as figma_state, to_regclass('public.contact_messages') as contact_messages, to_regclass('public.integration_browser_jobs') as integration_browser, to_regclass('public.integration_email_drafts') as integration_email, to_regclass('public.integration_gmail_connections') as gmail_connections`,
     );
     const row = Array.isArray(probe) ? probe[0] : probe?.rows?.[0];
-    if (row?.chats && row?.users && row?.suppliers && row?.needs && row?.offers && row?.matches && row?.jobs && row?.figma_state && row?.contact_messages && row?.integration_browser && row?.integration_email) return;
+    if (row?.chats && row?.users && row?.suppliers && row?.needs && row?.offers && row?.matches && row?.jobs && row?.figma_state && row?.contact_messages && row?.integration_browser && row?.integration_email && row?.gmail_connections) return;
   } catch { /* fall through to full idempotent init */ }
   for (const statement of [...DDL, ...AUTH_DDL, ...AGENT_DDL, ...FIGMA_DDL, ...INTEGRATION_DDL]) {
     await db.execute(sql.raw(statement));
