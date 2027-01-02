@@ -9,7 +9,7 @@ added in Vercel and the flow is smoke-tested end to end.
 
 | Integration | Health field | Needs | Status |
 |---|---|---|---|
-| Obscura agent browser | `browserConfigured` | Docker/VPS host behind TLS, `OBSCURA_CDP_URL` (`wss://…`), `OBSCURA_CDP_TOKEN` | Not configured — no host yet |
+| Agent browser | `browserConfigured` | Self-hosted Obscura on Render Free (`OBSCURA_CDP_URL` + `OBSCURA_CDP_TOKEN`); Browserless token only as fallback | Not configured — Render service/token pending |
 | Whisper voice fallback | `whisperConfigured` | `OPENAI_API_KEY`, or self-hosted `WHISPER_API_URL` (+ `WHISPER_API_KEY` if it requires one) | Not configured — TinyASR/browser voice is first |
 | Email send (Brevo) | `emailSendConfigured` | `BREVO_API_KEY` + verified-sender `MAIL_FROM` | Not configured — verification/reset/invite mail does not send until then |
 | Gmail read/send | `gmailReadConfigured` | Per-workspace Gmail OAuth (not built) | Disabled by design; a deployment-wide Gmail token is ignored |
@@ -19,25 +19,66 @@ added in Vercel and the flow is smoke-tested end to end.
 Environment names and comments live in `.env.example`. Secrets belong
 only in Vercel/local env, never in Git, docs or screenshots.
 
-## Obscura agent browser
+## Agent browser: Obscura on Render first, Browserless fallback
+
+Fallback free service: **Browserless** (used only when Obscura is not configured). Free plan needs no credit card,
+gives 1,000 units/month (1 unit = up to 30 seconds), 2 concurrent
+browsers and 2-minute sessions, and connects directly over CDP
+WebSocket with an `Authorization: Bearer` header. That fits one
+approved read-only research job and its screenshot evidence. Plain
+route only: no stealth, proxy or CAPTCHA solving is requested.
+
+Compared 2 Jan 2027: Browserbase free is 1 browser hour/month and
+signup asks phone; Steel Launch gives $30 one-time credits for
+90 days; Hyperbrowser free gives 5,000 credits (about 50 hours,
+1 concurrent) but needs session create/stop lifecycle and credit
+renewal is unclear; Browserless renews monthly and needs no
+session API, so it is the easiest integration.
+
+Signup (Kartikey personally, stop at any card/payment request):
+create the free Browserless account, copy the API token from the
+dashboard, set only this in Vercel production, then redeploy:
+
+```text
+BROWSERLESS_TOKEN=<token>
+```
+
+Optional region override: `BROWSERLESS_CDP_URL=wss://production-sfo.browserless.io`.
+
+### Obscura on Render Free (easiest no-card self-host)
 
 Obscura is the Apache-2.0 open-source headless browser from
 `h4ckf0r0day/obscura`. It exposes Chrome DevTools Protocol and must be hosted
-outside Vercel functions, for example on a small VPS or container host:
+outside Vercel functions. Kartikey has no credit card, so Oracle Cloud is
+blocked at card verification. The easiest durable no-card host is Render
+Free: stable `onrender.com` TLS URL, Docker deploy from GitHub, WebSocket
+support, no card. Bundle and exact click path:
+`deploy/obscura-render/` (`Dockerfile`, optional `render.yaml`, `README.md`).
 
-```bash
-export OBSCURA_CDP_TOKEN='<long-random-token>'
-docker run -d --name obscura -p 127.0.0.1:9222:9222 \
-  -e OBSCURA_CDP_TOKEN h4ckf0r0day/obscura
-```
+Render Free spins down after 15 idle minutes and wakes in about a minute,
+so `runBrowserResearch` first sends an authenticated HTTPS request to
+Obscura `/json/version` (75-second budget) and only then opens the CDP
+WebSocket. Obscura authenticates with an `Authorization: Bearer <token>`
+header (minimum 32 bytes); VyapaarSetu sends that header for both wake-up
+and CDP, and never puts the token in the URL.
 
-Put a TLS reverse proxy in front of the CDP endpoint, keep the token secret,
-then set in Vercel:
+After the Render service is Live and authenticated `/json/version`
+returns version JSON while unauthenticated returns 401/403, set in Vercel:
 
 ```text
-OBSCURA_CDP_URL=wss://browser.your-domain.example/devtools/browser
+OBSCURA_CDP_URL=wss://vyapaarsetu-obscura.onrender.com/devtools/browser
 OBSCURA_CDP_TOKEN=<same-token>
 ```
+
+Replace the host with the actual Render host. Obscura is primary:
+when its URL and token are set it wins even if a Browserless token is
+also present.
+The older Oracle bundle remains in `deploy/obscura-oracle/` only for a
+future card-verified VPS; it is not the current path. Hugging Face Docker
+Spaces now require a paid plan to create, Fly no-card credit lasts 7 days
+with 5-minute Machine stops, Cloudflare Quick Tunnel hostnames change on
+every restart, and Codespaces is an idle-stopping dev environment, so none
+beats Render Free for this endpoint.
 
 VyapaarSetu only runs read-only research after owner approval, blocks private
 and credential URLs, and saves title, final URL, extracted text, links and

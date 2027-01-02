@@ -2,8 +2,9 @@
  * Provider integrations for the agent workspace.
  *
  * Honesty rules:
- * - Obscura is self-hosted (Apache-2.0). It is "connected" only when a
- *   server-side CDP endpoint is configured; Vercel functions cannot host it.
+ * - Agent browser: self-hosted Obscura first (Render Free, Bearer token),
+ *   Browserless free cloud CDP only as fallback. It is "connected" only
+ *   when a server-side CDP endpoint/token is configured.
  * - TinyASR/on-device dictation is first choice in the UI. Whisper is an
  *   explicit server fallback and needs OPENAI_API_KEY or a self-hosted
  *   WHISPER_API_URL (OpenAI-compatible transcription endpoint).
@@ -14,6 +15,8 @@
  *   draft plus a wa.me deep link; the owner taps send from their own number.
  */
 
+import WebSocket from "ws";
+
 export type ServiceStatus = {
   configured: boolean;
   provider: string;
@@ -21,7 +24,12 @@ export type ServiceStatus = {
 };
 
 export function integrationStatus(env: Record<string,string|undefined> = process.env) {
-  const obscura = Boolean(env.OBSCURA_CDP_URL?.startsWith("wss://") && env.OBSCURA_CDP_TOKEN);
+  const browserless = Boolean(env.BROWSERLESS_TOKEN || env.BROWSERLESS_API_KEY);
+  const obscura = Boolean(
+    env.OBSCURA_CDP_URL?.startsWith("wss://") &&
+      env.OBSCURA_CDP_TOKEN &&
+      new TextEncoder().encode(env.OBSCURA_CDP_TOKEN).byteLength >= 32,
+  );
   const whisper = Boolean(env.OPENAI_API_KEY || env.WHISPER_API_URL);
   const brevo = Boolean(env.BREVO_API_KEY && env.MAIL_FROM);
   // A deployment-wide Gmail token would let every workspace read/send as one
@@ -29,11 +37,13 @@ export function integrationStatus(env: Record<string,string|undefined> = process
   const gmail = false;
   return {
     browser: {
-      configured: obscura,
-      provider: "Obscura (open source, self-hosted)",
+      configured: browserless || obscura,
+      provider: obscura ? "Obscura (open source, self-hosted)" : "Browserless cloud CDP",
       detail: obscura
         ? "Obscura CDP endpoint configured. Research is read-only and evidence is saved for approval."
-        : "Not connected. Host Obscura with Docker and set OBSCURA_CDP_URL and OBSCURA_CDP_TOKEN.",
+        : browserless
+          ? "Browserless CDP configured as fallback. Research is read-only and evidence is saved for approval."
+          : "Not connected. Host Obscura on Render and set its CDP URL and token.",
     } satisfies ServiceStatus,
     voice: {
       configured: whisper,
@@ -191,34 +201,99 @@ export async function transcribeWithWhisper(audioDataUrl: string, language?: str
 
 type CdpMessage = { id?: number; method?: string; params?: any; result?: any; error?: any; sessionId?: string };
 
-async function obscuraWsUrl(): Promise<string> {
-  const raw = process.env.OBSCURA_CDP_URL;
-  const token = process.env.OBSCURA_CDP_TOKEN;
-  if (!raw || !token) throw new Error("Obscura is not connected. Host it behind TLS and set OBSCURA_CDP_URL and OBSCURA_CDP_TOKEN.");
-  const url = new URL(raw);
+export type BrowserConnectionConfig = {
+  provider: "browserless" | "obscura";
+  url: string;
+  headers: { Authorization: string };
+};
+
+export function browserConnectionConfig(
+  env: Record<string, string | undefined> = process.env,
+): BrowserConnectionConfig {
+  const raw = env.OBSCURA_CDP_URL;
+  const token = env.OBSCURA_CDP_TOKEN;
+  if (raw && token) {
+    if (new TextEncoder().encode(token).byteLength < 32) throw new Error("OBSCURA_CDP_TOKEN must be at least 32 bytes.");
+    const url = new URL(raw);
+    if (url.protocol !== "wss:") throw new Error("Obscura CDP endpoint must use wss:// in production.");
+    url.searchParams.delete("token");
+    return { provider: "obscura", url: url.toString(), headers: { Authorization: `Bearer ${token}` } };
+  }
+  const browserlessToken = env.BROWSERLESS_TOKEN || env.BROWSERLESS_API_KEY;
+  if (browserlessToken) {
+    const url = new URL(env.BROWSERLESS_CDP_URL || "wss://production-sfo.browserless.io");
+    if (url.protocol !== "wss:") throw new Error("Browserless CDP endpoint must use wss://.");
+    // Bearer header keeps the token out of URLs/logs. Plain route only:
+    // no stealth, proxy or CAPTCHA solving; free sessions cap at 2 minutes.
+    url.searchParams.delete("token");
+    url.searchParams.set("timeout", "110000");
+    return { provider: "browserless", url: url.toString(), headers: { Authorization: `Bearer ${browserlessToken}` } };
+  }
+  throw new Error("Agent browser is not connected. Host Obscura on Render and set OBSCURA_CDP_URL and OBSCURA_CDP_TOKEN.");
+}
+
+export function obscuraConnectionConfig(env: Record<string,string|undefined> = process.env) {
+  const { url, headers } = browserConnectionConfig({ OBSCURA_CDP_URL: env.OBSCURA_CDP_URL, OBSCURA_CDP_TOKEN: env.OBSCURA_CDP_TOKEN });
+  return { url, headers };
+}
+
+export function obscuraWarmupUrl(cdpUrl: string): string {
+  const url = new URL(cdpUrl);
   if (url.protocol !== "wss:") throw new Error("Obscura CDP endpoint must use wss:// in production.");
-  if (!url.searchParams.has("token")) url.searchParams.set("token", token);
+  url.protocol = "https:";
+  url.pathname = "/json/version";
+  url.search = "";
+  url.hash = "";
   return url.toString();
 }
 
-export async function runObscuraResearch(input: { url: string; task: string }) {
+/**
+ * Render Free spins down after 15 idle minutes and needs about a minute to
+ * wake. An authenticated HTTPS discovery request wakes it before the CDP
+ * WebSocket opens, so the first approved research job does not die on the
+ * short WebSocket connect timeout. The token stays in the Bearer header.
+ */
+export async function warmUpObscura(
+  connection: BrowserConnectionConfig,
+  fetchImpl: typeof fetch = fetch,
+): Promise<void> {
+  if (connection.provider !== "obscura") return;
+  let response: Response;
+  try {
+    response = await fetchImpl(obscuraWarmupUrl(connection.url), {
+      headers: connection.headers,
+      signal: AbortSignal.timeout(75000),
+    });
+  } catch {
+    throw new Error("Agent browser host did not wake up. Check the Obscura service is live, then retry.");
+  }
+  if (response.status === 401 || response.status === 403) {
+    throw new Error("Agent browser token was rejected by Obscura. Rotate OBSCURA_CDP_TOKEN in Render and Vercel.");
+  }
+  if (!response.ok) {
+    throw new Error(`Agent browser host wake-up failed (${response.status}).`);
+  }
+}
+
+export async function runBrowserResearch(input: { url: string; task: string }) {
   const target = validatePublicHttpsUrl(input.url);
-  const wsUrl = await obscuraWsUrl();
-  const ws = new WebSocket(wsUrl);
+  const connection = browserConnectionConfig();
+  await warmUpObscura(connection);
+  const ws = new WebSocket(connection.url, { headers: connection.headers });
   let nextId = 1;
   const pending = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void }>();
   const events: CdpMessage[] = [];
   await new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("Obscura connection timed out.")), 10000);
+    const timer = setTimeout(() => reject(new Error("Agent browser connection timed out.")), 10000);
     ws.addEventListener("open", () => { clearTimeout(timer); resolve(); }, { once: true });
-    ws.addEventListener("error", () => { clearTimeout(timer); reject(new Error("Could not connect to Obscura.")); }, { once: true });
+    ws.addEventListener("error", () => { clearTimeout(timer); reject(new Error("Could not connect to agent browser.")); }, { once: true });
   });
   ws.addEventListener("message", (event) => {
     const msg = JSON.parse(String(event.data)) as CdpMessage;
     if (msg.id && pending.has(msg.id)) {
       const p = pending.get(msg.id)!;
       pending.delete(msg.id);
-      if (msg.error) p.reject(new Error(msg.error.message || "Obscura CDP error."));
+      if (msg.error) p.reject(new Error(msg.error.message || "Agent browser CDP error."));
       else p.resolve(msg.result);
     } else if (msg.method) events.push(msg);
   });
@@ -228,7 +303,7 @@ export async function runObscuraResearch(input: { url: string; task: string }) {
       pending.set(id, { resolve, reject });
       ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
       setTimeout(() => {
-        if (pending.delete(id)) reject(new Error(`Obscura ${method} timed out.`));
+        if (pending.delete(id)) reject(new Error(`Agent browser ${method} timed out.`));
       }, 30000);
     });
   try {
@@ -256,7 +331,7 @@ export async function runObscuraResearch(input: { url: string; task: string }) {
     } catch { screenshot = null; }
     await call("Target.closeTarget", { targetId }).catch(() => null);
     return {
-      provider: "obscura",
+      provider: connection.provider,
       task: input.task.trim().slice(0, 1000),
       requestedUrl: target.toString(),
       finalUrl: String(value.url || target.toString()),
@@ -272,3 +347,6 @@ export async function runObscuraResearch(input: { url: string; task: string }) {
     ws.close();
   }
 }
+
+// Backwards-compatible name for existing workspace route/tests.
+export const runObscuraResearch = runBrowserResearch;

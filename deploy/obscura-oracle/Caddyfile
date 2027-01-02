@@ -1,0 +1,17 @@
+{
+	# No access log: CDP is a control plane, and request metadata is not
+	# needed for VyapaarSetu's saved job evidence.
+	admin off
+}
+
+{$DOMAIN} {
+	header {
+		-Server
+		Cache-Control "no-store"
+		X-Content-Type-Options "nosniff"
+	}
+	# Caddy proxies WebSocket upgrades automatically. Obscura itself
+	# validates Authorization: Bearer <OBSCURA_CDP_TOKEN> on discovery and
+	# WebSocket requests; Caddy only provides public TLS.
+	reverse_proxy obscura:9222
+}

@@ -1,0 +1,16 @@
+# Optional Render Blueprint for this folder.
+# In Render: New > Blueprint, connect vyapaarsetu-backend, set the
+# Blueprint path to deploy/obscura-render/render.yaml if asked.
+# Render will prompt for OBSCURA_CDP_TOKEN because sync is false.
+services:
+  - type: web
+    name: vyapaarsetu-obscura
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: deploy/obscura-render
+    dockerfilePath: ./Dockerfile
+    autoDeploy: false
+    envVars:
+      - key: OBSCURA_CDP_TOKEN
+        sync: false
