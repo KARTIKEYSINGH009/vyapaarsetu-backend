@@ -47,7 +47,7 @@ companion/archive. No more mirror commits.
 ## Health and monitoring
 
 `GET /api/health` returns database status, latency and boolean readiness for
-Obscura, Whisper, email send/read, WhatsApp owner-send and LLM. It never
+Obscura, Groq Whisper, email send/read, WhatsApp owner-send and LLM. It never
 returns credential values. Alert on non-200 health, repeated 5xx runtime
 errors, database latency, failed match jobs and provider send failures.
 Review Vercel runtime logs/errors and Neon metrics after every deployment.
@@ -73,8 +73,9 @@ an external model directly against production.
 - Obscura: self-host the Apache-2.0 browser outside Vercel behind TLS; set
   `OBSCURA_CDP_URL` and `OBSCURA_CDP_TOKEN`. Research remains read-only and
   approval-gated.
-- Voice: TinyASR/browser dictation first. Whisper fallback needs
-  `OPENAI_API_KEY` or a self-hosted `WHISPER_API_URL`.
+- Voice: TinyASR/browser dictation first, text replies only, no TTS.
+  Groq Whisper fallback needs `GROQ_API_KEY` (free tier); alternatives
+  are `OPENAI_API_KEY` or a self-hosted `WHISPER_API_URL`.
 - Email send: Brevo with verified `MAIL_FROM`, or Gmail OAuth. Email read and
   sync require Gmail OAuth with readonly and send scopes.
 - WhatsApp: no Business number is required for the current draft plus
@@ -105,8 +106,8 @@ login, invite, approval, email-send and browser-research events.
 
 ## Known external blockers
 
-Production accounts or decisions are still required for Obscura hosting,
-Whisper, Brevo/Gmail, an LLM key, a monitored support inbox, legal review,
+Production accounts or decisions are still required for Groq Whisper
+(`GROQ_API_KEY`), Brevo/Gmail, an LLM key, a monitored support inbox, legal review,
 supplier verification, payments/refunds and WhatsApp Business automation.
 The product must keep those states labelled until each is actually connected
 and smoke-tested.

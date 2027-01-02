@@ -63,11 +63,11 @@ export default function MediaInput({
       if (file.type.startsWith('audio/')) {
         if (!voice || file.size > 1400000)
           return warn(
-            'Connect Whisper and select an audio WebM, MP4 or OGG under 1.4 MB.',
+            'Connect Groq Whisper and select an audio WebM, MP4 or OGG under 1.4 MB.',
           )
         if (
           !confirm(
-            'Send this recording to Whisper for transcription?',
+            'Send this recording to Groq Whisper for transcription?',
           )
         )
           return

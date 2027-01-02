@@ -342,7 +342,7 @@ export default function Board({
   const services = [
     ['chat', 'Business chat', 'OpenAI compatible'],
     ['browser', 'Agent browser', 'Hyperbrowser · Obscura backup'],
-    ['voice', 'Voice', 'TinyASR first · Whisper fallback'],
+    ['voice', 'Voice', 'TinyASR first · Groq Whisper fallback'],
     ['whatsapp', 'WhatsApp drafts', 'wa.me · you tap send'],
     ['email', 'Email', 'Brevo send · Gmail read'],
     ['payment', 'Payments', 'Human only'],
@@ -385,7 +385,7 @@ export default function Board({
         return
       }
       tell(
-        'Use the microphone for TinyASR/browser voice. Whisper is fallback for approved recordings.',
+        'Use the microphone for TinyASR/browser voice. Groq Whisper is fallback for approved recordings. Text replies only.',
       )
     })
   }
@@ -869,7 +869,7 @@ export default function Board({
               <>
                 <p>{'Workspace connections'}</p>
                 <div className="text-sm my-3">
-                  {'TinyASR voice stays on this device first. Whisper, agent browser and email run only after your approval. WhatsApp drafts open wa.me for you to send from your own number.'}
+                  {'TinyASR voice stays on this device first. Groq Whisper, agent browser and email run only after your approval. Agents reply in text, no text-to-speech. WhatsApp drafts open wa.me for you to send from your own number.'}
                 </div>
                 {tools.chat && (
                   <label className="flex gap-3 py-4">

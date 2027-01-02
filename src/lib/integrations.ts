@@ -7,9 +7,10 @@
  *   Render Free as perpetual backup, Browserless last. Set
  *   AGENT_BROWSER_PROVIDER=obscura to preserve Hyperbrowser credits.
  *   It is "connected" only when a provider key/endpoint is configured.
- * - TinyASR/on-device dictation is first choice in the UI. Whisper is an
- *   explicit server fallback and needs OPENAI_API_KEY or a self-hosted
- *   WHISPER_API_URL (OpenAI-compatible transcription endpoint).
+ * - TinyASR/on-device dictation is first choice in the UI. Groq Whisper
+ *   is the explicit server fallback (GROQ_API_KEY, free tier); a
+ *   self-hosted WHISPER_API_URL or OPENAI_API_KEY can stand in instead.
+ *   Speech-to-text only: no text-to-speech anywhere.
  * - Email sending uses Brevo (transactional) or Gmail OAuth. Reading email
  *   requires Gmail OAuth; Brevo transactional sending alone cannot read an
  *   inbox. Drafts are persisted and sending requires owner approval.
@@ -33,7 +34,8 @@ export function integrationStatus(env: Record<string,string|undefined> = process
       env.OBSCURA_CDP_TOKEN &&
       new TextEncoder().encode(env.OBSCURA_CDP_TOKEN).byteLength >= 32,
   );
-  const whisper = Boolean(env.OPENAI_API_KEY || env.WHISPER_API_URL);
+  const groqWhisper = Boolean(env.GROQ_API_KEY);
+  const whisper = Boolean(groqWhisper || env.OPENAI_API_KEY || env.WHISPER_API_URL);
   const brevo = Boolean(env.BREVO_API_KEY && env.MAIL_FROM);
   // A deployment-wide Gmail token would let every workspace read/send as one
   // mailbox. Gmail stays disabled until per-workspace OAuth connections exist.
@@ -56,10 +58,12 @@ export function integrationStatus(env: Record<string,string|undefined> = process
     } satisfies ServiceStatus,
     voice: {
       configured: whisper,
-      provider: "TinyASR on-device first, Whisper fallback",
+      provider: groqWhisper
+        ? "TinyASR on-device first, Groq Whisper fallback"
+        : "TinyASR on-device first, Whisper fallback",
       detail: whisper
-        ? "On-device voice first. Whisper fallback is configured for recordings you approve sending."
-        : "TinyASR/browser dictation on this device. Whisper fallback needs OPENAI_API_KEY or WHISPER_API_URL.",
+        ? `On-device voice first. ${groqWhisper ? "Groq Whisper" : "Whisper"} fallback is configured for recordings you approve sending. Text replies only, no text-to-speech.`
+        : "TinyASR/browser dictation on this device. Groq Whisper fallback needs GROQ_API_KEY.",
     } satisfies ServiceStatus,
     email: {
       configured: brevo,
@@ -181,31 +185,78 @@ export async function readGmailInbox(_limit = 10): Promise<never> {
   throw new Error("Inbox reading is disabled until per-workspace Gmail OAuth is connected.");
 }
 
-export async function transcribeWithWhisper(audioDataUrl: string, language?: string) {
+export type WhisperProvider = "groq-whisper" | "whisper-local" | "whisper-api";
+
+export function whisperConfig(
+  env: Record<string, string | undefined> = process.env,
+): { provider: WhisperProvider; endpoint: string; key?: string; model: string } | null {
+  // Groq first: free tier, OpenAI-compatible, whisper-large-v3-turbo is
+  // multilingual and fast. TinyASR stays primary in the UI; this only
+  // runs for a recording the owner approves sending. No TTS anywhere.
+  if (env.GROQ_API_KEY) {
+    return {
+      provider: "groq-whisper",
+      endpoint: "https://api.groq.com/openai/v1/audio/transcriptions",
+      key: env.GROQ_API_KEY,
+      model: env.GROQ_WHISPER_MODEL || "whisper-large-v3-turbo",
+    };
+  }
+  if (env.WHISPER_API_URL) {
+    return {
+      provider: "whisper-local",
+      endpoint: env.WHISPER_API_URL,
+      key: env.WHISPER_API_KEY,
+      model: env.WHISPER_MODEL || "whisper-1",
+    };
+  }
+  if (env.OPENAI_API_KEY) {
+    return {
+      provider: "whisper-api",
+      endpoint: "https://api.openai.com/v1/audio/transcriptions",
+      key: env.OPENAI_API_KEY,
+      model: env.WHISPER_MODEL || "whisper-1",
+    };
+  }
+  return null;
+}
+
+export async function transcribeWithWhisper(
+  audioDataUrl: string,
+  language?: string,
+  env: Record<string, string | undefined> = process.env,
+  fetchImpl: typeof fetch = fetch,
+) {
   const match = /^data:(audio\/[a-z0-9.+-]+);base64,([a-z0-9+/=]+)$/i.exec(audioDataUrl.trim());
   if (!match) throw new Error("Send a supported audio recording.");
   const bytes = Buffer.from(match[2], "base64");
   if (!bytes.length || bytes.length > 25 * 1024 * 1024) throw new Error("Audio must be under 25 MB.");
-  const env = process.env;
-  const endpoint = env.WHISPER_API_URL || "https://api.openai.com/v1/audio/transcriptions";
-  const key = env.WHISPER_API_KEY || env.OPENAI_API_KEY;
-  if (!env.WHISPER_API_URL && !key) throw new Error("Whisper fallback is not connected.");
+  const config = whisperConfig(env);
+  if (!config) throw new Error("Whisper fallback is not connected. Add GROQ_API_KEY.");
+  if (!config.endpoint.startsWith("https://")) throw new Error("Whisper endpoint must use HTTPS.");
   const ext = match[1].includes("mp4") ? "mp4" : match[1].includes("ogg") ? "ogg" : match[1].includes("wav") ? "wav" : "webm";
   const form = new FormData();
   form.append("file", new Blob([bytes], { type: match[1] }), `voice.${ext}`);
-  form.append("model", env.WHISPER_MODEL || "whisper-1");
+  form.append("model", config.model);
+  form.append("response_format", "json");
   if (language) form.append("language", language.slice(0, 5));
-  if (!endpoint.startsWith("https://")) throw new Error("Whisper endpoint must use HTTPS.");
-  const res = await fetch(endpoint, {
+  const res = await fetchImpl(config.endpoint, {
     signal: AbortSignal.timeout(30000),
     method: "POST",
-    headers: key ? { authorization: `Bearer ${key}` } : undefined,
+    headers: config.key ? { authorization: `Bearer ${config.key}` } : undefined,
     body: form,
   });
+  if (res.status === 401 || res.status === 403) {
+    throw new Error(
+      config.provider === "groq-whisper"
+        ? "Groq API key was rejected. Check GROQ_API_KEY in Vercel."
+        : "Whisper API key was rejected.",
+    );
+  }
+  if (res.status === 429) throw new Error("Whisper free-tier rate limit reached. Retry shortly or use TinyASR on-device voice.");
   if (!res.ok) throw new Error(`Whisper transcription failed (${res.status}).`);
-  const data = (await res.json()) as { text?: string };
+  const data = (await res.json().catch(() => ({}))) as { text?: string };
   if (!data.text?.trim()) throw new Error("Whisper returned no transcript.");
-  return { text: data.text.trim(), provider: env.WHISPER_API_URL ? "whisper-local" : "whisper-api" };
+  return { text: data.text.trim(), provider: config.provider, model: config.model };
 }
 
 type CdpMessage = { id?: number; method?: string; params?: any; result?: any; error?: any; sessionId?: string };

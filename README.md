@@ -77,8 +77,10 @@ until a green Actions run exists.
   Aster (claimed ₹14.45, hidden freight), JarWala **₹14.60** solo,
   PackPro **₹13.90** pooled, pool **5 founders / 5,000 units**,
   saving **₹1,100**. Never ₹2,300. (Rupee sign used in product UI.)
-- Integrations are built but not live-connected: Obscura needs a
-  Docker/VPS host, Whisper an OpenAI key or self-hosted endpoint, email
+- Voice is TinyASR on-device first with Groq Whisper as the approved-
+  recording fallback (`GROQ_API_KEY`, free tier); agents reply in text
+  only, no text-to-speech. Other integrations are built but not all
+  live-connected: email
   send a Brevo key with a verified sender (verification/reset/invite
   mail depends on it), and the LLM a Gemini/OpenAI key. Gmail reading
   is disabled until per-workspace OAuth is implemented; a shared
@@ -123,7 +125,8 @@ Environment variables (names only; values stay in `.env.local` / Vercel):
 | `APP_URL` | Yes | App origin, e.g. `https://vyapaarsetu-ai.vercel.app` |
 | `NEXT_PUBLIC_SITE_URL` | Yes | Public site origin |
 | `GEMINI_API_KEY` / `OPENAI_API_KEY` (+ `GEMINI_MODEL` / `OPENAI_MODEL`) | No | Live LLM extraction/negotiation; deterministic fallback without |
-| `WHISPER_API_URL`, `WHISPER_API_KEY`, `WHISPER_MODEL` | No | Self-hosted Whisper fallback; TinyASR voice is first |
+| `GROQ_API_KEY` (+ `GROQ_WHISPER_MODEL`) | No | Groq Whisper fallback; TinyASR voice is first, no TTS |
+| `WHISPER_API_URL`, `WHISPER_API_KEY`, `WHISPER_MODEL` | No | Self-hosted Whisper alternative if Groq is unset |
 | `OBSCURA_CDP_URL`, `OBSCURA_CDP_TOKEN` | No | Self-hosted Obscura browser (`wss://` + token, Docker/VPS) |
 | `BREVO_API_KEY`, `MAIL_FROM`, `MAIL_FROM_NAME` | No | Brevo email send with a verified sender |
 | `CORS_ORIGINS`, `SESSION_COOKIE_SAMESITE`, `SESSION_COOKIE_DOMAIN` | No | Cross-origin split-deployment tuning |

@@ -71,7 +71,7 @@ export default function VoiceInput({
         on
           ? 'Stop recording'
           : live
-            ? 'Voice first · Whisper fallback'
+            ? 'Voice first · Groq Whisper fallback'
             : 'Voice input'
       }
       aria-label={

@@ -10,7 +10,7 @@ added in Vercel and the flow is smoke-tested end to end.
 | Integration | Health field | Needs | Status |
 |---|---|---|---|
 | Agent browser | `browserConfigured` | Hyperbrowser free credits (`HYPERBROWSER_API_KEY`) primary; Obscura on Render Free backup; Browserless last | Obscura configured in production; Hyperbrowser key pending signup |
-| Whisper voice fallback | `whisperConfigured` | `OPENAI_API_KEY`, or self-hosted `WHISPER_API_URL` (+ `WHISPER_API_KEY` if it requires one) | Not configured — TinyASR/browser voice is first |
+| Groq Whisper voice fallback | `whisperConfigured` | `GROQ_API_KEY` (free tier; optional `GROQ_WHISPER_MODEL`), else `OPENAI_API_KEY` or self-hosted `WHISPER_API_URL` | Not configured until key added — TinyASR/browser voice is first, no TTS |
 | Email send (Brevo) | `emailSendConfigured` | `BREVO_API_KEY` + verified-sender `MAIL_FROM` | Not configured — verification/reset/invite mail does not send until then |
 | Gmail read/send | `gmailReadConfigured` | Per-workspace Gmail OAuth (not built) | Disabled by design; a deployment-wide Gmail token is ignored |
 | LLM (Gemini/OpenAI) | `llmConfigured` | `GEMINI_API_KEY` or `OPENAI_API_KEY` (optional `GEMINI_MODEL`/`OPENAI_MODEL`) | Not configured — deterministic/scripted fallback, labelled |
@@ -105,24 +105,34 @@ and credential URLs, and saves title, final URL, extracted text, links and
 screenshot evidence in `integration_browser_jobs`. It does not log in, submit
 forms, send messages or spend money.
 
-## Voice: TinyASR first, Whisper fallback
+## Voice: TinyASR first, Groq Whisper fallback, no TTS
 
-On-device TinyASR/browser dictation is used first. Whisper is only a fallback
-for a recording the owner approves sending.
+On-device TinyASR/browser dictation is used first and agents reply in
+text only: there is no text-to-speech anywhere. Groq Whisper is only a
+fallback for a recording the owner approves sending. Groq (not xAI
+Grok) exposes an OpenAI-compatible transcription endpoint,
+`POST https://api.groq.com/openai/v1/audio/transcriptions`, with a
+free tier and no card. Default model `whisper-large-v3-turbo`
+(multilingual, fast); `whisper-large-v3` is the accuracy option.
+Free-tier files cap at 25 MB, matching the existing upload guard.
 
-Hosted Whisper:
+Signup (Kartikey personally, stop at any card/payment request):
+create the free account at console.groq.com, create an API key at
+console.groq.com/keys, set only this in Vercel production, redeploy:
+
+```text
+GROQ_API_KEY=<key>
+GROQ_WHISPER_MODEL=whisper-large-v3-turbo
+```
+
+Provider order in code: Groq, then self-hosted `WHISPER_API_URL`,
+then OpenAI. Alternatives:
 
 ```text
 OPENAI_API_KEY=<key>
 WHISPER_MODEL=whisper-1
-```
-
-Self-hosted OpenAI-compatible Whisper endpoint:
-
-```text
 WHISPER_API_URL=https://whisper.your-domain.example/v1/audio/transcriptions
 WHISPER_API_KEY=<optional-token>
-WHISPER_MODEL=<model-name>
 ```
 
 ## Email draft, send and read

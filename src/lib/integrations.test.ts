@@ -11,6 +11,8 @@ import {
   obscuraConnectionConfig,
   obscuraWarmupUrl,
   toolsFromStatus,
+  transcribeWithWhisper,
+  whisperConfig,
   warmUpObscura,
   validatePublicHttpsUrl,
   whatsappDraftLinks,
@@ -191,4 +193,47 @@ test("Hyperbrowser session lifecycle uses x-api-key, plain session, explicit sto
     createHyperbrowserSession("bad", async () => new Response("no", { status: 401 })),
     /API key was rejected/,
   );
+});
+
+test("Groq Whisper is the server fallback behind TinyASR, no TTS", async () => {
+  const env = { GROQ_API_KEY: "gsk-test", OPENAI_API_KEY: "sk-test" };
+  assert.deepEqual(whisperConfig(env), {
+    provider: "groq-whisper",
+    endpoint: "https://api.groq.com/openai/v1/audio/transcriptions",
+    key: "gsk-test",
+    model: "whisper-large-v3-turbo",
+  });
+  assert.equal(whisperConfig({ ...env, GROQ_WHISPER_MODEL: "whisper-large-v3" })?.model, "whisper-large-v3");
+  assert.equal(whisperConfig({ WHISPER_API_URL: "https://whisper.example.com/v1/audio/transcriptions" })?.provider, "whisper-local");
+  assert.equal(whisperConfig({}), null);
+  const status = integrationStatus({ GROQ_API_KEY: "gsk-test" });
+  assert.equal(status.voice.configured, true);
+  assert.match(status.voice.provider, /TinyASR on-device first, Groq Whisper fallback/);
+  assert.match(status.voice.detail, /no text-to-speech/);
+  assert.match(integrationStatus({}).voice.detail, /GROQ_API_KEY/);
+
+  const audio = `data:audio/webm;base64,${Buffer.from("fake-audio").toString("base64")}`;
+  let seenUrl = "";
+  let seenAuth = "";
+  let seenModel = "";
+  const result = await transcribeWithWhisper(audio, "hi", env, async (input: any, init: any = {}) => {
+    seenUrl = String(input);
+    seenAuth = String(init.headers.authorization);
+    seenModel = String((init.body as FormData).get("model"));
+    assert.equal((init.body as FormData).get("language"), "hi");
+    return new Response(JSON.stringify({ text: "  namaste vyapaar  " }), { status: 200 });
+  });
+  assert.equal(seenUrl, "https://api.groq.com/openai/v1/audio/transcriptions");
+  assert.equal(seenAuth, "Bearer gsk-test");
+  assert.equal(seenModel, "whisper-large-v3-turbo");
+  assert.deepEqual(result, { text: "namaste vyapaar", provider: "groq-whisper", model: "whisper-large-v3-turbo" });
+  await assert.rejects(
+    transcribeWithWhisper(audio, undefined, env, async () => new Response("no", { status: 401 })),
+    /Groq API key was rejected/,
+  );
+  await assert.rejects(
+    transcribeWithWhisper(audio, undefined, env, async () => new Response("slow", { status: 429 })),
+    /rate limit/,
+  );
+  await assert.rejects(transcribeWithWhisper(audio, undefined, {}), /GROQ_API_KEY/);
 });
