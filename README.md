@@ -66,12 +66,9 @@ until a green Actions run exists.
   begin when real owners join.
 - TinyASR on-device voice packs: English, Hindi, Marathi, Gujarati,
   Tamil, Telugu and Bengali, lazy-downloaded from Kartikey's fork and
-  cached for offline use. Interface copy is English/Hindi for the
-  landing, onboarding and workspace key flows (clean Devanagari, one
-  language at a time; copy in `src/lib/i18n.ts`). Legal pages,
-  login/signup forms, server errors, live LLM answers, film narration
-  and user-entered data stay in their source language; full interface
-  translation for every voice language is not claimed.
+  cached for offline use. Interface copy is English only; the Hindi
+  and other regional voice packs remain available for speech input.
+  User-entered data stays in its source language.
 - Money is **deterministic integer-paise code**, never LLM arithmetic.
   Specialists are deterministic today and LLM-ready; extraction and
   negotiation use a scripted fallback until an LLM key is added.

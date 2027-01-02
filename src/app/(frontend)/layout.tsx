@@ -4,7 +4,6 @@ import Script from 'next/script'
 import { BodyCustomCode, renderHeadCustomCode } from '@/lib/make-custom-code'
 import { makeSiteSettings, sanitizeHtmlAttribute } from '@/lib/make-site-settings'
 import './styles.css'
-import { SkipLink } from './Language'
 
 const title = 'VyapaarSetu — Business Bridge for any business'
 const description =
@@ -46,12 +45,11 @@ export const metadata: Metadata = {
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  const language = sanitizeHtmlAttribute(makeSiteSettings.language) || 'en'
   const addBypassLinks = true
   const customScripts = makeSiteSettings.customScripts
 
   return (
-    <html lang={language} suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <head>
         <meta name="theme-color" content="#fff7ea" />
         <link rel="preload" as="image" href="/voyage.webp" fetchPriority="high" />
@@ -65,7 +63,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="min-h-screen antialiased">
         <BodyCustomCode html={customScripts?.bodyStart} />
-        {addBypassLinks && <SkipLink />}
+        {addBypassLinks && (
+          <a className="figma-bypass-link" href="#root">
+            Skip to content
+          </a>
+        )}
         <div id="root" tabIndex={-1}>
           {children}
         </div>

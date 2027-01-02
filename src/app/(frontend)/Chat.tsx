@@ -4,7 +4,6 @@ import { ArrowUp, MessageCircle, X } from 'lucide-react'
 import Mascot from './Mascot'
 import { agents } from './agents'
 import { type Item, money, offer, saving } from './math'
-import { hi, type LanguageCode } from '@/lib/i18n'
 const exampleItem = { quantity: 500, product: 'cotton fabric supply', paise: 12000 }
 const prompts = [
   'Find customers and suppliers',
@@ -14,7 +13,7 @@ const prompts = [
   'Any hidden costs?',
   'Check the maths',
 ]
-export function answer(q: string, i: number, item: Item, language: LanguageCode = 'en') {
+export function answer(q: string, i: number, item: Item) {
   const { quantity: n, paise: max, product } = item,
     unit = offer(item),
     standard = Math.round(max * 0.98),
@@ -62,34 +61,6 @@ export function answer(q: string, i: number, item: Item, language: LanguageCode 
     ],
     [/role|what do|who|hello|^hi\b|help/i, agents[i][2]],
   ]
-  if (language === 'hi') {
-    const a = hi.chat.answers
-    const fill = (t: string) =>
-      t
-        .replace('{product}', product)
-        .replace('{freight}', money(freight))
-        .replace('{over}', money((freight - max) * n))
-        .replace('{unit}', money(unit))
-        .replace('{standard}', money(standard))
-        .replace('{n}', String(n))
-        .replace('{total}', money(n * unit))
-        .replace('{ceiling}', money(n * max))
-        .replace('{saving}', money(saving(item)))
-    const hindiGuide: [RegExp, string][] = [
-      [/मंज़ूरी|मना|अस्वीकार|फ़ैसला|भुगतान|ऑर्डर|approv|declin|payment/i, a.approval],
-      [/निजी|साझा|पहचान|मेरी जानकारी|priv|share/i, a.privacy],
-      [/तारीख़|कब|कितना समय|पहुँच|when|timeline/i, a.timing],
-      [/पुल|जोड़|दोनों पक्ष|आपूर्ति|माँग|bridge|supply|demand/i, fill(a.bridge)],
-      [/छिप|शुल्क|भाड़ा|कर|जोखिम|hidden|freight|gst/i, fill(a.hidden)],
-      [/कम|सस्ता|मोल|छूट|बातचीत|negotiat|discount/i, a.negotiate],
-      [/तुलना|ग्राहक|आपूर्तिकर्ता|साझेदार|मेल|विकल्प|customer|supplier|partner|match/i, fill(a.compare)],
-      [/हिसाब|कुल|बजट|खर्च|कीमत|कितना|मुनाफ़ा|math|budget|cost|price/i, fill(a.maths)],
-      [/कीमत योजना|सदस्यता|योजना|pricing|plan/i, a.pricing],
-      [/शुरू|माँग|आवाज़|खाता|कैसे|start|request|how/i, a.start],
-      [/भूमिका|क्या करते|कौन|नमस्ते|मदद|who|help/i, hi.landing.agentBios[i]],
-    ]
-    return hindiGuide.find(([re]) => re.test(q))?.[1] || a.fallback
-  }
   return (
     guide.find(([re]) => re.test(q))?.[1] ||
     'I can explain this simulation, but I don’t know that detail. Try asking about customers, suppliers, partners, costs or approval.'
@@ -100,13 +71,11 @@ export default function Chat({
 
   item,
   example = false,
-  language = 'en',
 }: {
   index: number
 
   item?: Item
   example?: boolean
-  language?: LanguageCode
 }) {
   const ref = useRef<HTMLDialogElement>(null),
     feed = useRef<HTMLDivElement>(null)
@@ -116,7 +85,7 @@ export default function Chat({
   function send(value: string) {
     const q = value.trim()
     if (!q) return
-    update([...log, { q, a: answer(q, agent, item || exampleItem, language), i: agent }])
+    update([...log, { q, a: answer(q, agent, item || exampleItem), i: agent }])
     write('')
   }
   useEffect(() => {
@@ -128,22 +97,18 @@ export default function Chat({
         className="btn outlineBtn ask"
         onClick={() => ref.current?.showModal()}
         aria-label={
-          language === 'hi'
-            ? `${agents[index][0]} ${hi.chat.chatWith}`
-            : `Chat with ${agents[index][0]}`
+          `Chat with ${agents[index][0]}`
         }
       >
         <MessageCircle size={20} />
         <span>
-          {language === 'hi'
-            ? `${agents[index][0]} ${hi.chat.chatWith}`
-            : `Chat with ${agents[index][0]}`}
+          {`Chat with ${agents[index][0]}`}
         </span>
       </button>
       <dialog
         ref={ref}
         className="chat"
-        aria-label={language === 'hi' ? hi.chat.askTeam : 'Agent chat'}
+        aria-label={'Agent chat'}
         onClick={(e) => {
           if (e.target === ref.current) ref.current.close()
         }}
@@ -151,10 +116,10 @@ export default function Chat({
         <div className="flex flex-col h-full p-5 gap-4">
           <div className="flex items-center justify-between">
             <strong className="text-xl tracking-tight">
-              {language === 'hi' ? hi.chat.askTeam : 'Ask the team'}
+              {'Ask the team'}
             </strong>
             <button
-              aria-label={language === 'hi' ? hi.chat.close : 'Close chat'}
+              aria-label={'Close chat'}
               onClick={() => ref.current?.close()}
             >
               <X />
@@ -175,17 +140,13 @@ export default function Chat({
             ))}
           </div>
           <div className="text-sm opacity-75 truncate">
-            {language === 'hi' ? hi.chat.guided : 'Guided chat'} ·{' '}
+            {'Guided chat'} ·{' '}
             {item
               ? item.product
               : example
-                ? language === 'hi'
-                  ? hi.chat.demoBusiness
-                  : 'Demo business'
-                : language === 'hi'
-                  ? hi.chat.exampleGarment
-                  : 'Example: garment business'}{' '}
-            · {language === 'hi' ? hi.chat.simulated : 'Simulated'}
+                ? 'Demo business'
+                : 'Example: garment business'}{' '}
+            · {'Simulated'}
           </div>
           <div
             ref={feed}
@@ -206,20 +167,14 @@ export default function Chat({
             {log.at(-1)?.i !== agent && (
               <div className="reply">
                 <strong>{agents[agent][0]}</strong>
-                {language === 'hi' ? hi.landing.agentBios[agent] : agents[agent][2]}
+                {agents[agent][2]}
               </div>
             )}
           </div>
           <div className="flex gap-2 flex-wrap">
             {[
               ...new Set(
-                language === 'hi'
-                  ? [
-                      hi.chat.prompts[agent],
-                      item ? hi.chat.checkMaths : hi.chat.findBoth,
-                      hi.chat.approvalQuestion,
-                    ]
-                  : [
+                [
                       prompts[agent],
                       item ? 'Check the maths' : 'Find customers and suppliers',
                       'How does approval work?',
@@ -243,20 +198,18 @@ export default function Chat({
             }}
           >
             <input
-              aria-label={language === 'hi' ? hi.chat.yourQuestion : 'Your question'}
+              aria-label={'Your question'}
               value={text}
               maxLength={400}
               onChange={(e) => write(e.target.value)}
               className="flex-1 min-w-0 border border-current/25 rounded-full px-4 py-3 font-normal"
               placeholder={
-                language === 'hi'
-                  ? `${agents[agent][0]} ${hi.chat.askAgent}`
-                  : `Ask ${agents[agent][0]}…`
+                `Ask ${agents[agent][0]}…`
               }
             />
             <button
               disabled={!text.trim()}
-              aria-label={language === 'hi' ? hi.chat.sendQuestion : 'Send question'}
+              aria-label={'Send question'}
               className="grid place-items-center bg-orange-600 text-white rounded-full size-12"
             >
               <ArrowUp />

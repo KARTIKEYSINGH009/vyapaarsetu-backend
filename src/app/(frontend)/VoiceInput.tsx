@@ -2,17 +2,15 @@
 import { useRef, useState, useEffect } from 'react'
 import { Mic, Square } from 'lucide-react'
 import { request } from './request'
-import { hi, type LanguageCode } from '@/lib/i18n'
+import { speechLanguage } from './speech'
 export default function VoiceInput({
   fill,
   live,
   warn,
-  language = 'en',
 }: {
   fill: (s: string) => void
   live: boolean
   warn: (s: string) => void
-  language?: LanguageCode
 }) {
   const [on, set] = useState(false),
     stop = useRef<() => void>(() => {})
@@ -25,12 +23,12 @@ export default function VoiceInput({
       const Speech = w.SpeechRecognition || w.webkitSpeechRecognition
       if (Speech) {
         const input = new Speech()
-        input.lang = localStorage.getItem('vs-language') === 'hi' ? 'hi-IN' : 'en-IN'
+        input.lang = speechLanguage()
         input.onresult = (e: { results: { transcript: string }[][] }) =>
           fill(e.results[0][0].transcript)
         input.onend = () => set(false)
         input.onerror = () =>
-            warn(language === 'hi' ? hi.workspace.voice.noVoice : 'No voice detected. Try typing instead.')
+            warn('No voice detected. Try typing instead.')
         stop.current = () => input.stop()
         input.start()
         set(true)
@@ -50,9 +48,7 @@ export default function VoiceInput({
             .then((r) => fill(r.text))
             .catch(() =>
               warn(
-                language === 'hi'
-                  ? hi.workspace.voice.transcriptionUnavailable
-                  : 'Transcription unavailable.',
+                'Transcription unavailable.',
               ),
             )
         reader.readAsDataURL(e.data)
@@ -64,9 +60,7 @@ export default function VoiceInput({
       }, 30000)
     } catch {
       warn(
-        language === 'hi'
-          ? hi.workspace.voice.micKeyboard
-          : 'Microphone unavailable. Use the keyboard instead.',
+        'Microphone unavailable. Use the keyboard instead.',
       )
     }
   }
@@ -75,25 +69,15 @@ export default function VoiceInput({
       type="button"
       title={
         on
-          ? language === 'hi'
-            ? hi.workspace.voice.stopRecording
-            : 'Stop recording'
+          ? 'Stop recording'
           : live
-            ? language === 'hi'
-              ? hi.workspace.voice.voiceFirst
-              : 'Voice first · Whisper fallback'
-            : language === 'hi'
-              ? hi.workspace.voice.voiceInput
-              : 'Voice input'
+            ? 'Voice first · Whisper fallback'
+            : 'Voice input'
       }
       aria-label={
         on
-          ? language === 'hi'
-            ? hi.workspace.voice.stopRecording
-            : 'Stop recording'
-          : language === 'hi'
-            ? hi.workspace.voice.startVoice
-            : 'Start voice input'
+          ? 'Stop recording'
+          : 'Start voice input'
       }
       aria-pressed={on}
       onClick={toggle}

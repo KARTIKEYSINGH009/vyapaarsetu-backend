@@ -3,9 +3,7 @@ import gsap from 'gsap'
 import { agents } from './agents'
 import Chat from './Chat'
 import Theme from './Theme'
-import LanguageToggle, { useLanguage, type LanguageCode } from './Language'
 import Mascot from './Mascot'
-import { hi } from '@/lib/i18n'
 import Film from './Film'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUpRight, Check, Menu, Play, Plus, X } from 'lucide-react'
@@ -87,7 +85,7 @@ const faq = [
   ],
   [
     'Which languages are supported?',
-    'English and Hindi are available for the landing, onboarding and workspace key flows, with voice in English or Hindi where your browser supports it. More regional languages are being added honestly, one flow at a time.',
+    'The interface is in English. Voice packs include English, Hindi, Marathi, Gujarati, Tamil, Telugu and Bengali where your browser supports them.',
   ],
 ]
 export function Brand() {
@@ -101,14 +99,14 @@ export function Brand() {
     </a>
   )
 }
-function Signup({ language = 'en' }: { language?: LanguageCode }) {
+function Signup() {
   return (
     <a className="btn black" href={`${site}/signup`}>
-      {language === 'hi' ? hi.nav.getStarted : 'Get started'} <ArrowUpRight size={19} />
+      {'Get started'} <ArrowUpRight size={19} />
     </a>
   )
 }
-function Header({ language, choose }: { language: LanguageCode; choose: (language: LanguageCode) => void }) {
+function Header() {
   const [open, toggle] = useState(false)
   const [active, setActive] = useState(false)
   useEffect(() => {
@@ -127,42 +125,33 @@ function Header({ language, choose }: { language: LanguageCode; choose: (languag
       <nav className={open ? 'open' : ''} onClick={() => toggle(false)}>
         {links.map(([id, label]) => (
           <a key={id} href={`#${id}`}>
-            {language === 'hi' ? hi.nav[id as keyof typeof hi.nav] : label}
+            {label}
           </a>
         ))}
         <a className="mobile" href={active ? '/dashboard' : '/login'}>
           {active
-            ? language === 'hi'
-              ? hi.nav.dashboard
-              : 'Dashboard'
-            : language === 'hi'
-              ? hi.nav.signIn
-              : 'Sign in'}
+            ? 'Dashboard'
+            : 'Sign in'}
         </a>
       </nav>
       <div className="flex items-center gap-4">
-        <LanguageToggle language={language} choose={choose} />
-        <Theme language={language} />
+        <Theme />
         {active ? (
           <a href="/dashboard" className="btn black">
-            {language === 'hi' ? hi.nav.dashboard : 'Dashboard'} <ArrowUpRight size={18} />
+            {'Dashboard'} <ArrowUpRight size={18} />
           </a>
         ) : (
           <>
             <a className="login" href={active ? '/dashboard' : '/login'}>
               {active
-                ? language === 'hi'
-                  ? hi.nav.dashboard
-                  : 'Dashboard'
-                : language === 'hi'
-                  ? hi.nav.signIn
-                  : 'Sign in'}
+                ? 'Dashboard'
+                : 'Sign in'}
             </a>
-            <Signup language={language} />
+            <Signup />
           </>
         )}
         <button
-          aria-label={language === 'hi' ? hi.nav.toggleNavigation : 'Toggle navigation'}
+          aria-label={'Toggle navigation'}
           className="mobile"
           aria-expanded={open}
           onClick={() => toggle(!open)}
@@ -173,9 +162,9 @@ function Header({ language, choose }: { language: LanguageCode; choose: (languag
     </header>
   )
 }
-function Quote({ step, language = 'en' }: { step: number; language?: LanguageCode }) {
+function Quote({ step }: { step: number;  }) {
   const { agent } = steps[step]
-  const rows = language === 'hi' ? hi.landing.steps[step].rows : steps[step].rows
+  const rows = steps[step].rows
   return (
     <div key={step} className="quote">
       <div className="flex items-center gap-4 mb-6">
@@ -184,7 +173,7 @@ function Quote({ step, language = 'en' }: { step: number; language?: LanguageCod
         </span>
         <div>
           <strong>{agents[agent][0]}</strong>
-          <small>{language === 'hi' ? hi.landing.exampleBusiness : 'Example business'} · 0{step + 1} / 04</small>
+          <small>{'Example business'} · 0{step + 1} / 04</small>
         </div>
       </div>
       {rows.map(([name, cost]) => (
@@ -196,7 +185,7 @@ function Quote({ step, language = 'en' }: { step: number; language?: LanguageCod
     </div>
   )
 }
-function Demo({ close, language = 'en' }: { close: () => void; language?: LanguageCode }) {
+function Demo({ close }: { close: () => void;  }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [step, set] = useState(0)
   const [result, finish] = useState('')
@@ -211,32 +200,28 @@ function Demo({ close, language = 'en' }: { close: () => void; language?: Langua
       onClick={(e) => {
         if (e.target === ref.current) close()
       }}
-      aria-label={language === 'hi' ? hi.landing.demo.label : 'Interactive business demo'}
+      aria-label={'Interactive business demo'}
     >
       <div className="demo">
         <div className="flex justify-between items-center">
-          <small>{language === 'hi' ? hi.landing.demo.small : 'Simulated business demo'}</small>
-          <button aria-label={language === 'hi' ? hi.landing.demo.close : 'Close demo'} onClick={close}>
+          <small>{'Simulated business demo'}</small>
+          <button aria-label={'Close demo'} onClick={close}>
             <X />
           </button>
         </div>
         <div aria-live="polite">
-          <h3>{result || (language === 'hi' ? hi.landing.steps[step].title : steps[step].title)}</h3>
+          <h3>{result || (steps[step].title)}</h3>
           <p>
             {result
-              ? language === 'hi'
-                ? hi.landing.demo.resultCopy
-                : 'This was a simulation. Nobody was contacted and no payment was made.'
-              : language === 'hi'
-                ? hi.landing.steps[step].copy
-                : steps[step].copy}
+              ? 'This was a simulation. Nobody was contacted and no payment was made.'
+              : steps[step].copy}
           </p>
         </div>
         {!result && (
           <>
-            <Quote step={step} language={language} />
+            <Quote step={step} />
             <div className="mt-5">
-              <Chat index={steps[step].agent} key={step} example language={language} />
+              <Chat index={steps[step].agent} key={step} example />
             </div>
           </>
         )}
@@ -250,22 +235,20 @@ function Demo({ close, language = 'en' }: { close: () => void; language?: Langua
                   set(0)
                 }}
               >
-                {language === 'hi' ? hi.landing.demo.replay : 'Replay'}
+                {'Replay'}
               </button>
-              <Signup language={language} />
+              <Signup />
             </>
           ) : (
             <>
               {step > 0 && (
-                <button aria-label={language === 'hi' ? hi.landing.demo.previous : 'Previous step'} onClick={() => set(step - 1)}>
+                <button aria-label={'Previous step'} onClick={() => set(step - 1)}>
                   <ArrowLeft />
                 </button>
               )}
               {step < 3 ? (
                 <button className="btn black ml-auto" onClick={() => set(step + 1)}>
-                  {language === 'hi'
-                    ? hi.landing.demo.next[step]
-                    : ['Find matches', 'Draft next step', 'Review'][step]}{' '}
+                  {['Find matches', 'Draft next step', 'Review'][step]}{' '}
                   <ArrowRight size={18} />
                 </button>
               ) : (
@@ -273,22 +256,20 @@ function Demo({ close, language = 'en' }: { close: () => void; language?: Langua
                   <button
                     className="ml-auto"
                     onClick={() =>
-                      finish(language === 'hi' ? hi.landing.demo.declined : 'Match declined')
+                      finish('Match declined')
                     }
                   >
-                    {language === 'hi' ? hi.landing.demo.decline : 'Decline'}
+                    {'Decline'}
                   </button>
                   <button
                     className="btn black"
                     onClick={() =>
                       finish(
-                        language === 'hi'
-                          ? hi.landing.demo.approved
-                          : 'Approved · ready when you are',
+                        'Approved · ready when you are',
                       )
                     }
                   >
-                    {language === 'hi' ? hi.landing.demo.approve : 'Approve'} <Check size={18} />
+                    {'Approve'} <Check size={18} />
                   </button>
                 </>
               )}
@@ -301,7 +282,6 @@ function Demo({ close, language = 'en' }: { close: () => void; language?: Langua
 }
 
 export default function App() {
-  const { language, choose: chooseLanguage } = useLanguage()
   useEffect(() => {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const ctx = gsap.context(() => {
@@ -327,7 +307,7 @@ export default function App() {
   const play = (
     <button className="btn orange" onClick={() => show(true)}>
       <Play size={17} fill="currentColor" />
-      {language === 'hi' ? hi.landing.tryDemo : 'Try the demo'}
+      {'Try the demo'}
     </button>
   )
   return (
@@ -336,19 +316,11 @@ export default function App() {
         <Brand />
       </div>
       <div className="dawn">
-        <Header language={language} choose={chooseLanguage} />
+        <Header />
         <section className="hero">
           <div className="intro">
             <h1>
-              {language === 'hi' ? (
-                <>
-                  {hi.hero.line1}
-                  <br />
-                  {hi.hero.line2}
-                  <br />
-                  <em>{hi.hero.line3}</em>
-                </>
-              ) : (
+              {(
                 <>
                   Any business.
                   <br />
@@ -359,15 +331,13 @@ export default function App() {
               )}
             </h1>
             <p>
-              {language === 'hi'
-                ? hi.hero.copy
-                : 'VyapaarSetu means Business Bridge. Your personal AI agent team connects supply and demand, finds customers, suppliers and partners, and does almost all the business work with your approval.'}
+              {'VyapaarSetu means Business Bridge. Your personal AI agent team connects supply and demand, finds customers, suppliers and partners, and does almost all the business work with your approval.'}
             </p>
             <div className="actions">
               <a className="btn orange" href="/preview">
-                {language === 'hi' ? hi.hero.tryWorkspace : 'Try the workspace'} <ArrowUpRight size={18} />
+                {'Try the workspace'} <ArrowUpRight size={18} />
               </a>
-              <Film language={language} />
+              <Film />
             </div>
           </div>
         </section>
@@ -376,35 +346,35 @@ export default function App() {
         <section id="how" className="dark">
           <div className="wrap split">
             <div>
-              <small>{language === 'hi' ? hi.landing.howSmall : 'How it works · simulated example'}</small>
+              <small>{'How it works · simulated example'}</small>
               <h2>
-                {language === 'hi' ? hi.landing.howTitleA : 'One business.'}
+                {'One business.'}
                 <br />
-                {language === 'hi' ? hi.landing.howTitleB : 'One'}{' '}
-                <em>{language === 'hi' ? hi.landing.howTitleEm : 'bridge.'}</em>
+                {'One'}{' '}
+                <em>{'bridge.'}</em>
               </h2>
               {steps.map(({ title, copy }, i) => (
                 <div className="step" key={title}>
                   <button aria-expanded={step === i} onClick={() => setStep(i)}>
                     <span>0{i + 1}</span>
-                    {language === 'hi' ? hi.landing.steps[i].title : title}
+                    {title}
                     <ArrowRight size={21} />
                   </button>
-                  {step === i && <p>{language === 'hi' ? hi.landing.steps[i].copy : copy}</p>}
+                  {step === i && <p>{copy}</p>}
                 </div>
               ))}
             </div>
             <div className="flex flex-col items-center gap-8">
-              <Quote step={step} language={language} />
+              <Quote step={step} />
               {play}
             </div>
           </div>
         </section>
         <section id="agents" className="wrap text-center">
-          <small>{language === 'hi' ? hi.landing.agentsSmall : 'Meet the agents'}</small>
+          <small>{'Meet the agents'}</small>
           <h2>
-            {language === 'hi' ? hi.landing.agentsTitleA : 'Six specialists.'}{' '}
-            <em>{language === 'hi' ? hi.landing.agentsTitleEm : 'One team.'}</em>
+            {'Six specialists.'}{' '}
+            <em>{'One team.'}</em>
           </h2>
           <div className="roster">
             {agents.map(([name], i) => (
@@ -415,19 +385,19 @@ export default function App() {
             ))}
           </div>
           <div className="bio" key={selected} aria-live="polite">
-            <h3>{language === 'hi' ? hi.landing.agentJobs[selected] : agents[selected][1]}</h3>
-            <p>{language === 'hi' ? hi.landing.agentBios[selected] : agents[selected][2]}</p>
+            <h3>{agents[selected][1]}</h3>
+            <p>{agents[selected][2]}</p>
             <div className="mt-6">
-              <Chat index={selected} language={language} />
+              <Chat index={selected} />
             </div>
           </div>
         </section>
-        <Showcase language={language} />
+        <Showcase />
         <section className="wrap">
-          <small>{language === 'hi' ? hi.landing.briefs.small : 'Business briefs'}</small>
+          <small>{'Business briefs'}</small>
           <h2>
-            {language === 'hi' ? hi.landing.briefs.titleA : 'What do you'}{' '}
-            <em>{language === 'hi' ? hi.landing.briefs.titleEm : 'need?'}</em>
+            {'What do you'}{' '}
+            <em>{'need?'}</em>
           </h2>
           <div className="grid md:grid-cols-3 gap-6">
             {[
@@ -441,10 +411,10 @@ export default function App() {
                 className="border-t border-current/30 pt-6 group"
               >
                 <h3 className="flex justify-between">
-                  {language === 'hi' ? hi.landing.briefs.cards[i][0] : title}
+                  {title}
                   <ArrowUpRight className="group-hover:translate-x-1 transition" />
                 </h3>
-                <p>{language === 'hi' ? hi.landing.briefs.cards[i][1] : q}</p>
+                <p>{q}</p>
               </a>
             ))}
           </div>
@@ -452,8 +422,8 @@ export default function App() {
         <section className="dark">
           <div className="wrap split">
             <h2>
-              {language === 'hi' ? hi.landing.before.titleA : 'Before you'}{' '}
-              <em>{language === 'hi' ? hi.landing.before.titleEm : 'approve.'}</em>
+              {'Before you'}{' '}
+              <em>{'approve.'}</em>
             </h2>
             <div>
               {[
@@ -463,7 +433,7 @@ export default function App() {
               ].map((x, i) => (
                 <div key={x} className="flex gap-4 py-5 border-b border-white/25 text-lg">
                   <Check className="shrink-0 text-orange-400" />
-                  {language === 'hi' ? hi.landing.before.items[i] : x}
+                  {x}
                 </div>
               ))}
             </div>
@@ -471,24 +441,22 @@ export default function App() {
         </section>
         <section className="wrap split" id="estimate">
           <div>
-            <small>{language === 'hi' ? hi.landing.estimate.small : 'Interactive example'}</small>
+            <small>{'Interactive example'}</small>
             <h2>
-              {language === 'hi' ? hi.landing.estimate.titleA : 'See the'}{' '}
-              <em>{language === 'hi' ? hi.landing.estimate.titleEm : 'difference.'}</em>
+              {'See the'}{' '}
+              <em>{'difference.'}</em>
             </h2>
             <p>
-              {language === 'hi'
-                ? hi.landing.estimate.copy
-                : 'Move the slider to see an example value difference when better matches improve your rate by ₹1.10 a unit, before fees.'}
+              {'Move the slider to see an example value difference when better matches improve your rate by ₹1.10 a unit, before fees.'}
             </p>
           </div>
           <div>
             <div className="flex justify-between font-semibold text-xl">
               <label htmlFor="units">
-                {language === 'hi' ? hi.landing.estimate.unitsLabel : 'Units a month'}
+                {'Units a month'}
               </label>
               {units.toLocaleString('en-IN')}{' '}
-              {language === 'hi' ? hi.landing.estimate.units : 'units'}
+              {'units'}
             </div>
             <input
               className="w-full my-7 accent-[var(--accent)]"
@@ -500,7 +468,7 @@ export default function App() {
               value={units}
               onChange={(e) => amount(+e.target.value)}
             />
-            <small>{language === 'hi' ? hi.landing.estimate.difference : 'Example value difference'}</small>
+            <small>{'Example value difference'}</small>
             <h2>₹{Math.round(units * 1.1).toLocaleString('en-IN')}</h2>
             {play}
           </div>
@@ -508,28 +476,26 @@ export default function App() {
         <div className="wrap split info">
           <section id="pricing">
             <small>
-              {language === 'hi' ? hi.landing.pricing.small : 'Proposed pricing · no billing today'}
+              {'Proposed pricing · no billing today'}
             </small>
             <h2>
-              {language === 'hi' ? hi.landing.pricing.titleA : 'Pricing,'}{' '}
-              <em>{language === 'hi' ? hi.landing.pricing.titleEm : 'plainly.'}</em>
+              {'Pricing,'}{' '}
+              <em>{'plainly.'}</em>
             </h2>
             <p>
-              {language === 'hi'
-                ? hi.landing.pricing.copy
-                : 'Starter is free, with Growth and Scale for heavier use. A 1.5–3% success fee applies only on measurable value, confirmed with you before any charge.'}
+              {'Starter is free, with Growth and Scale for heavier use. A 1.5–3% success fee applies only on measurable value, confirmed with you before any charge.'}
             </p>
-            <Signup language={language} />
+            <Signup />
           </section>
           <section id="faq">
-            <small>{language === 'hi' ? hi.landing.faqSmall : 'FAQ'}</small>
+            <small>{'FAQ'}</small>
             {faq.map(([q, a], i) => (
               <details key={q}>
                 <summary>
-                  {language === 'hi' ? hi.landing.faq[i][0] : q}
+                  {q}
                   <Plus size={19} />
                 </summary>
-                <p>{language === 'hi' ? hi.landing.faq[i][1] : a}</p>
+                <p>{a}</p>
               </details>
             ))}
           </section>
@@ -540,51 +506,49 @@ export default function App() {
           <div>
             <Brand />
             <p className="my-5">
-              {language === 'hi' ? hi.landing.footer.tagline : 'Any business. Your personal agent team.'}
+              {'Any business. Your personal agent team.'}
             </p>
             <a href="/signup" className="btn orange">
-              {language === 'hi' ? hi.landing.footer.create : 'Create workspace'}{' '}
+              {'Create workspace'}{' '}
               <ArrowUpRight size={17} />
             </a>
           </div>
           <div>
-            <small>{language === 'hi' ? hi.landing.footer.product : 'Product'}</small>
+            <small>{'Product'}</small>
             {links.map(([id, label]) => (
               <a key={id} href={'#' + id}>
-                {language === 'hi' ? hi.nav[id as keyof typeof hi.nav] : label}
+                {label}
               </a>
             ))}
           </div>
           <div>
-            <small>{language === 'hi' ? hi.landing.footer.explore : 'Explore'}</small>
-            <a href="/preview">{language === 'hi' ? hi.landing.footer.sample : 'Sample workspace'}</a>
-            <a href="#estimate">{language === 'hi' ? hi.landing.footer.valueExample : 'Value example'}</a>
-            <a href="/login">{language === 'hi' ? hi.nav.signIn : 'Sign in'}</a>
+            <small>{'Explore'}</small>
+            <a href="/preview">{'Sample workspace'}</a>
+            <a href="#estimate">{'Value example'}</a>
+            <a href="/login">{'Sign in'}</a>
             <a href="/vyapaarsetu.mp4" download>
-              {language === 'hi' ? hi.landing.footer.downloadFilm : 'Download film'}
+              {'Download film'}
             </a>
-            <a href="/privacy">{language === 'hi' ? hi.landing.footer.privacy : 'Privacy'}</a>
-            <a href="/terms">{language === 'hi' ? hi.landing.footer.terms : 'Terms'}</a>
-            <a href="/contact">{language === 'hi' ? hi.landing.footer.contact : 'Contact'}</a>
+            <a href="/privacy">{'Privacy'}</a>
+            <a href="/terms">{'Terms'}</a>
+            <a href="/contact">{'Contact'}</a>
           </div>
         </div>
         <div className="border-t border-current/20 pt-6 mt-16 flex flex-wrap gap-4 justify-between text-sm">
           <span>© VyapaarSetu · TEAM SON</span>
           <span>
-            {language === 'hi'
-              ? hi.landing.footer.simulations
-              : 'Matches and offers are simulations today.'}
+            {'Matches and offers are simulations today.'}
           </span>
-          <a href="#top">{language === 'hi' ? hi.landing.footer.backTop : 'Back to top ↑'}</a>
+          <a href="#top">{'Back to top ↑'}</a>
         </div>
       </footer>
 
-      {demo && <Demo close={() => show(false)} language={language} />}
+      {demo && <Demo close={() => show(false)} />}
     </div>
   )
 }
 
-function Showcase({ language = 'en' }: { language?: LanguageCode }) {
+function Showcase() {
   const [i, set] = useState(0)
   const [name, q, a, price, detail] = [
     [
@@ -613,10 +577,10 @@ function Showcase({ language = 'en' }: { language?: LanguageCode }) {
   return (
     <section id="workspace" className="bg-[#cbded5] text-[#112e29]">
       <div className="wrap">
-        <small>{language === 'hi' ? hi.landing.showcase.small : 'Inside the workspace'}</small>
+        <small>{'Inside the workspace'}</small>
         <h2>
-          {language === 'hi' ? hi.landing.showcase.titleA : 'One workspace.'}{' '}
-          <em>{language === 'hi' ? hi.landing.showcase.titleEm : 'Both sides.'}</em>
+          {'One workspace.'}{' '}
+          <em>{'Both sides.'}</em>
         </h2>
         <div className="grid md:grid-cols-[1fr_3fr] rounded-3xl overflow-hidden shadow-xl bg-[#fafbf7]">
           <div className="flex md:flex-col p-3 gap-1 bg-[#193d36] text-white">
@@ -627,14 +591,14 @@ function Showcase({ language = 'en' }: { language?: LanguageCode }) {
                 onClick={() => set(j)}
                 className="rounded-xl flex-1 md:flex-none text-left p-3 aria-pressed:bg-white/20 hover:bg-white/10"
               >
-                {language === 'hi' ? hi.landing.showcase.tabs[j] : x}
+                {x}
               </button>
             ))}
           </div>
           <div className="p-6 md:p-12">
             <div className="flex justify-between border-b border-black/15 pb-5">
-              <b>{language === 'hi' ? hi.landing.showcase.business : 'Garment business'}</b>
-              {language === 'hi' ? hi.landing.showcase.sample : 'Sample'}
+              <b>{'Garment business'}</b>
+              {'Sample'}
             </div>
             <div
               key={name}
@@ -643,7 +607,7 @@ function Showcase({ language = 'en' }: { language?: LanguageCode }) {
             >
               <div>
                 <div className="ml-auto w-fit bg-[#e6ede6] rounded-2xl px-5 py-3">
-                  {language === 'hi' ? hi.landing.showcase.items[i].q : q}
+                  {q}
                 </div>
                 <div className="flex items-center gap-2 mt-4">
                   <div className="w-16">
@@ -651,15 +615,15 @@ function Showcase({ language = 'en' }: { language?: LanguageCode }) {
                   </div>
                   <b>{agents[id][0]}</b>
                 </div>
-                {language === 'hi' ? hi.landing.showcase.items[i].a : a}
+                {a}
               </div>
               <div className="rounded-2xl p-6 bg-[#ffe4cd]">
-                {language === 'hi' ? hi.landing.showcase.items[i].detail : detail}
+                {detail}
                 <div className="text-3xl tracking-tight font-semibold">{price}</div>
               </div>
             </div>
             <a href="/preview" className="btn black">
-              {language === 'hi' ? hi.landing.showcase.open : 'Open workspace'}{' '}
+              {'Open workspace'}{' '}
               <ArrowUpRight size={18} />
             </a>
           </div>

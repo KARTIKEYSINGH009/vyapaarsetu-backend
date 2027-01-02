@@ -39,14 +39,11 @@ import { offer, money, saving } from './math'
 import { Brand } from './Home'
 import { request } from './request'
 import Mascot from './Mascot'
-import LanguageToggle, { useLanguage } from './Language'
-import { hi, choiceHi, type LanguageCode } from '@/lib/i18n'
+import { speechLanguage } from './speech'
 function Voice({
   fill,
-  language = 'en',
 }: {
   fill: (s: string) => void
-  language?: LanguageCode
 }) {
   const [listening, set] = useState(false),
     [msg, warn] = useState('')
@@ -61,21 +58,17 @@ function Voice({
     const Recognition = w.SpeechRecognition || w.webkitSpeechRecognition
     if (!Recognition)
       return warn(
-        language === 'hi'
-          ? hi.workspace.voice.unavailable
-          : 'Voice input is unavailable in this browser. Type the request instead.',
+        'Voice input is unavailable in this browser. Type the request instead.',
       )
     const input = new Recognition()
     current.current = input
-    input.lang = localStorage.getItem('vs-language') === 'hi' ? 'hi-IN' : 'en-IN'
+    input.lang = speechLanguage()
     input.onresult = (e: { results: { transcript: string }[][] }) =>
       fill(e.results[0][0].transcript.slice(0, 90))
     input.onend = () => set(false)
     input.onerror = () =>
       warn(
-        language === 'hi'
-          ? hi.workspace.voice.couldNotHear
-          : 'Could not hear you. Try again or type the request.',
+        'Could not hear you. Try again or type the request.',
       )
     warn('')
     set(true)
@@ -83,7 +76,7 @@ function Voice({
       input.start()
     } catch {
       set(false)
-      warn(language === 'hi' ? hi.workspace.voice.micUnavailable : 'Microphone not available.')
+      warn('Microphone not available.')
     }
   }
   return (
@@ -91,16 +84,14 @@ function Voice({
       <button
         type="button"
         className={`absolute bottom-3 right-3 p-1 rounded-full ${listening ? 'bg-red-100 text-red-700' : ''}`}
-        aria-label={language === 'hi' ? hi.workspace.voice.dictate : 'Dictate request'}
+        aria-label={'Dictate request'}
         onClick={start}
       >
         <Mic size={20} />
       </button>
       <span role="status" className="absolute top-full left-0 text-xs">
         {listening
-          ? language === 'hi'
-            ? hi.workspace.voice.listening
-            : 'Listening for your request…'
+          ? 'Listening for your request…'
           : msg}
       </span>
     </>
@@ -127,18 +118,7 @@ export default function Board({
 }) {
   const [profile, store] = useState(initialProfile),
     [editing, edit] = useState(!sample && !initialProfile)
-  const { language, choose: chooseLanguage } = useLanguage()
-  const t = hi.workspace
-  const tr = (hindi: string, english: string) => (language === 'hi' ? hindi : english)
-  const saveLabel = (value: string) =>
-    language === 'hi'
-      ? ({
-          'Private history': t.privateHistory,
-          'Saving…': t.saving,
-          'Chats saved': t.chatsSaved,
-          'Chat changes not saved': t.chatsNotSaved,
-        } as Record<string, string>)[value] || value
-      : value
+  const saveLabel = (value: string) => value
   const name = profile?.name || accountName
   useEffect(() => {
     if (sample && new URLSearchParams(location.search).has('onboard')) edit(true)
@@ -166,9 +146,7 @@ export default function Board({
       await fn()
     } catch (e) {
       warn(
-        language === 'hi'
-          ? t.replies.tryAgain
-          : e instanceof Error
+        e instanceof Error
             ? e.message
             : 'Please try again.',
       )
@@ -246,9 +224,7 @@ export default function Board({
         })
         .catch(() =>
           warn(
-            language === 'hi'
-              ? t.replies.servicesUnavailable
-              : 'Services unavailable. Guided mode enabled.',
+            'Services unavailable. Guided mode enabled.',
           ),
         )
   }, [sample])
@@ -275,72 +251,40 @@ export default function Board({
     search('')
   }
   function local(q: string, specialist: number) {
-    const hindi = language === 'hi'
     if (
       profile &&
       /my business|my profile|my target|my margin|my goal|my budget|remember about me|मेरा व्यवसाय|मेरा लक्ष्य|मेरा मुनाफ़ा|मेरा बजट/i.test(q)
     )
       return brief(profile) + '\n' + preferences
     if (/my preferences|remember about me|मेरी पसंद/i.test(q))
-      return preferences || tr(t.replies.addPreferences, 'Add business preferences in Account.')
+      return preferences || 'Add business preferences in Account.'
     if (!sample && !/summary|my business|my requests|my matches|सार|मेरी माँगें|मेरे मेल/i.test(q)) {
       const record = selected || rows[0]
       if (!record)
-        return tr(
-          t.replies.startRequest,
-          'Start with New request. Tell the team whether you need customers, suppliers, partners or help with a business task.',
-        )
+        return 'Start with New request. Tell the team whether you need customers, suppliers, partners or help with a business task.'
       if (/draft|write|negotiat|discount|lower|email|message|मसौदा|संदेश|ईमेल|छूट|आगे की बात/i.test(q))
-        return hindi
-          ? t.replies.draft.replace('{product}', record.product) +
-              (preferences ? ` ${preferences}` : '')
-          : `Draft for review · not sent\nHello, I run a business and I am looking at ${record.product}. Could we discuss fit, price, timing and next steps? ${preferences}`
+        return `Draft for review · not sent\nHello, I run a business and I am looking at ${record.product}. Could we discuss fit, price, timing and next steps? ${preferences}`
       if (/quality|risk|checklist|गुणवत्ता|जोखिम|सूची/i.test(q))
-        return tr(
-          t.replies.checklist,
-          'Verify identity and bank details independently, agree quality and timing, and confirm full costs and responsibilities in writing.',
-        )
+        return 'Verify identity and bank details independently, agree quality and timing, and confirm full costs and responsibilities in writing.'
       if (/bridge|connect|both sides|पुल|जोड़|दोनों पक्ष/i.test(q))
-        return tr(
-          t.replies.bridge,
-          'Moss connects supply with demand. Tell us what you offer and what you need, and the team will look for the other side.',
-        )
-      return hindi
-        ? `${record.product} · ${record.quantity} ${t.units} · ${t.statuses[record.status] || record.status}\n${t.replies.budget} ${money(record.paise * record.quantity)}\n${summary(record, language)}`
-        : `${record.product} · ${record.quantity} units · ${record.status}\nBudget: ${money(record.paise * record.quantity)}\n${summary(record)}`
+        return 'Moss connects supply with demand. Tell us what you offer and what you need, and the team will look for the other side.'
+      return `${record.product} · ${record.quantity} units · ${record.status}\nBudget: ${money(record.paise * record.quantity)}\n${summary(record)}`
     }
     if (/summary|my business|my requests|my matches|सार|मेरी माँगें|मेरे मेल/i.test(q))
-      return hindi
-        ? t.replies.summary
-            .replace('{total}', String(rows.length))
-            .replace('{pending}', String(pending.length))
-            .replace('{approved}', String(approved.length))
-            .replace('{declined}', String(rows.length - pending.length - approved.length))
-            .replace(
-              '{value}',
-              money(approved.reduce((sum, r) => sum + (sample ? saving(r) : variance(r)), 0)),
-            )
-        : `You have ${rows.length} requests. ${pending.length} await approval, ${approved.length} are approved and ${rows.length - pending.length - approved.length} were declined. Approved value difference ${money(approved.reduce((sum, r) => sum + (sample ? saving(r) : variance(r)), 0))} ${sample ? 'in this simulation' : 'against your stated limits'}.`
+      return `You have ${rows.length} requests. ${pending.length} await approval, ${approved.length} are approved and ${rows.length - pending.length - approved.length} were declined. Approved value difference ${money(approved.reduce((sum, r) => sum + (sample ? saving(r) : variance(r)), 0))} ${sample ? 'in this simulation' : 'against your stated limits'}.`
     if (/draft|write|message|email|whatsapp|मसौदा|संदेश|ईमेल|व्हाट्सऐप/i.test(q))
-      return hindi
-        ? t.replies.draftSample.replace('{product}', context.product)
-        : `Here’s a draft for ${context.product}:\n\nHello, I run a business and this looks like a good fit. Could we discuss price, timing and the next step? Please list any extra charges separately.\n\nNothing has been sent.`
+      return `Here’s a draft for ${context.product}:\n\nHello, I run a business and this looks like a good fit. Could we discuss price, timing and the next step? Please list any extra charges separately.\n\nNothing has been sent.`
     if (/checklist|quality|inspect|गुणवत्ता|सूची|जाँच/i.test(q))
-      return tr(
-          t.replies.checklistSample,
-        'Before committing, verify the match, agree quality and timing, and get the full price and responsibilities in writing.',
-      )
+      return 'Before committing, verify the match, agree quality and timing, and get the full price and responsibilities in writing.'
     if (/profit|margin|मुनाफ़ा|हिसाब/i.test(q))
-      return hindi
-        ? t.replies.margin.replace('{unit}', money(offer(context)))
-        : `Start with your selling price and subtract ${money(offer(context))} per unit, packaging, fees and fulfilment. Divide that profit by your selling price for your margin.`
-    return answer(q, specialist, context, language)
+      return `Start with your selling price and subtract ${money(offer(context))} per unit, packaging, fees and fulfilment. Divide that profit by your selling price for your margin.`
+    return answer(q, specialist, context)
   }
   async function send(value: string) {
     const q =
       (value.trim() ||
-        (media ? tr(t.prompts.describeAttachment, 'Describe this attachment.') : '')) +
-      (media ? `\n${tr(t.prompts.attachment, 'Attachment:')} ` + media.label : '')
+        (media ? 'Describe this attachment.' : '')) +
+      (media ? `\n${'Attachment:'} ` + media.label : '')
     if (!q || busy) return
     const readPage = !!(
       live &&
@@ -348,10 +292,7 @@ export default function Board({
       tools.browser &&
       /https:\/\//.test(q) &&
       window.confirm(
-        tr(
-          t.prompts.readPage,
-          'Read the first HTTPS link using the agent browser and save evidence? Cancel to send the message without browsing.',
-        ),
+        'Read the first HTTPS link using the agent browser and save evidence? Cancel to send the message without browsing.',
       )
     )
     write('')
@@ -363,10 +304,7 @@ export default function Board({
     warn('')
     attach(null)
     let a = media
-      ? tr(
-          t.replies.attachmentFailed,
-          'The attachment could not be analyzed. Check your vision model connection.',
-        )
+      ? 'The attachment could not be analyzed. Check your vision model connection.'
       : local(q, routed)
     try {
       if (live && tools.chat) {
@@ -391,12 +329,10 @@ export default function Board({
       }
     } catch (e) {
       a =
-        (language === 'hi'
-          ? t.replies.liveUnavailable
-          : e instanceof Error
+        (e instanceof Error
             ? e.message
             : 'Live service unavailable.') +
-        `\n${tr(t.replies.guidedResponse, 'Guided response:')}\n` +
+        `\n${'Guided response:'}\n` +
         a
     } finally {
       update({ turns: [...thread.turns, { q, a }] })
@@ -414,37 +350,34 @@ export default function Board({
   function run(tool: string) {
     perform(async () => {
       if (tool === 'browser') {
-        const url = prompt(tr(t.prompts.obscuraLink, 'HTTPS link for the agent browser to research'))
+        const url = prompt('HTTPS link for the agent browser to research')
         if (
           !url ||
           !confirm(
-            tr(
-          t.prompts.obscuraApprove,
-              'Approve read-only agent browser research and evidence saving?',
-            ),
+            'Approve read-only agent browser research and evidence saving?',
           )
         )
           return
         const r = await request({ action: 'service', tool, url, task: 'Research suppliers, customers and evidence for this business.', confirm: true })
-        tell(r.text || tr(t.prompts.evidenceSaved, 'Evidence saved for approval.'))
+        tell(r.text || 'Evidence saved for approval.')
         return
       }
       if (tool === 'email') {
-        const to = prompt(tr(t.prompts.recipientEmail, 'Recipient email')),
-          subject = prompt(tr(t.prompts.emailSubject, 'Email subject')),
-          body = prompt(tr(t.prompts.emailMessage, 'Email message'))
+        const to = prompt('Recipient email'),
+          subject = prompt('Email subject'),
+          body = prompt('Email message')
         if (!to || !subject || !body) return
         const draft = await request({ action: 'service', tool: 'emailDraft', to, subject, body })
         if (
-          !confirm(tr(t.prompts.emailApprove, 'Draft saved. Approve and send this email now?'))
+          !confirm('Draft saved. Approve and send this email now?')
         )
           return tell(draft.text)
         const sent = await request({ action: 'service', tool: 'emailSend', draftId: draft.draftId, confirm: true })
         return tell(sent.text)
       }
       if (tool === 'whatsapp') {
-        const phone = prompt(tr(t.prompts.whatsappNumber, 'WhatsApp number with country code')),
-          body = prompt(tr(t.prompts.messageDraft, 'Message draft'))
+        const phone = prompt('WhatsApp number with country code'),
+          body = prompt('Message draft')
         if (!phone || !body) return
         const r = await request({ action: 'service', tool: 'whatsappDraft', phone, body })
         tell(r.text)
@@ -452,10 +385,7 @@ export default function Board({
         return
       }
       tell(
-        tr(
-          t.prompts.voiceHint,
-          'Use the microphone for TinyASR/browser voice. Whisper is fallback for approved recordings.',
-        ),
+        'Use the microphone for TinyASR/browser voice. Whisper is fallback for approved recordings.',
       )
     })
   }
@@ -485,7 +415,7 @@ export default function Board({
     <main className={`studio ${collapsed ? 'fold' : ''} ${panel ? 'split-open' : ''}`}>
       <div className="rail">
         <button
-          title={tr(t.toggleSidebar, 'Toggle sidebar')}
+          title={'Toggle sidebar'}
           onClick={() => {
             if (panel && innerWidth <= 1130) view('')
             collapse(!collapsed)
@@ -496,8 +426,8 @@ export default function Board({
         {items.map(([label, Icon]) => (
           <button
             key={label}
-            title={language === 'hi' ? t.panels[label] : label}
-            aria-label={language === 'hi' ? t.panels[label] : label}
+            title={label}
+            aria-label={label}
             aria-pressed={label === (panel || 'Chat')}
             onClick={() => openPanel(label === 'Chat' ? '' : label)}
           >
@@ -505,10 +435,10 @@ export default function Board({
           </button>
         ))}
         <div className="mt-auto">
-          <Theme dashboard language={language} />
+          <Theme dashboard />
         </div>
         <button
-          title={tr(t.account, 'Account')}
+          title={'Account'}
           className="avatar"
           onClick={() => openPanel('Account')}
         >
@@ -518,10 +448,9 @@ export default function Board({
       <aside className="library">
         <div className="flex items-center justify-between mb-6">
           <Brand />
-          <LanguageToggle language={language} choose={chooseLanguage} />
           <button
             className="lg:hidden"
-            title={tr(t.hideSidebar, 'Hide sidebar')}
+            title={'Hide sidebar'}
             onClick={() => collapse(true)}
           >
             <X size={18} />
@@ -529,11 +458,11 @@ export default function Board({
         </div>
         <button onClick={() => start()}>
           <SquarePen />
-          {tr(t.newChat, 'New chat')}
+          {'New chat'}
         </button>
         <button onClick={() => show('new')}>
           <Plus />
-          {tr(t.newRequest, 'New request')}
+          {'New request'}
         </button>
         <button onClick={() => openPanel('Team')}>
           <span className="w-8 -mx-1">
@@ -547,17 +476,17 @@ export default function Board({
           <input
             value={query}
             onChange={(e) => search(e.target.value)}
-            placeholder={tr(t.searchSession, 'Search this session')}
+            placeholder={'Search this session'}
           />
         </label>
         {[true, false].map((pinned) => (
           <div key={String(pinned)}>
-            <small>{pinned ? tr(t.pinned, 'Pinned') : tr(t.recentChats, 'Recent chats')}</small>
+            <small>{pinned ? 'Pinned' : 'Recent chats'}</small>
             {threads.map((t, i) => {
               const title =
                 t.turns[0]?.q ||
                 rows.find((r) => r.id === t.order)?.product ||
-                agents[t.agent][0] + (language === 'hi' ? ` ${hi.workspace.chatSuffix}` : ' chat')
+                agents[t.agent][0] + (' chat')
               return t.pinned === pinned && title.toLowerCase().includes(query.toLowerCase()) ? (
                 <button
                   key={i}
@@ -577,12 +506,12 @@ export default function Board({
             })}
             {pinned && !threads.some((t) => t.pinned) && (
               <div className="text-xs opacity-60 px-3">
-                    {tr(t.pinHint, 'Pin a chat to keep it here.')}
+                    {'Pin a chat to keep it here.'}
                   </div>
             )}
           </div>
         ))}
-        <small>{tr(t.businessRequests, 'Business requests')}</small>
+        <small>{'Business requests'}</small>
         {rows
           .filter((r) => r.product.toLowerCase().includes(query.toLowerCase()))
           .map((r) => (
@@ -592,8 +521,8 @@ export default function Board({
             </button>
           ))}
         <div className="mt-auto pt-8 text-xs text-[var(--muted)]">
-          {sample ? tr(t.sampleWorkspace, 'Sample workspace') : tr(t.privateWorkspace, 'Private workspace')}{' '}
-          · {sample ? tr(t.temporaryChats, 'Temporary chats') : saveLabel(saveState)}
+          {sample ? 'Sample workspace' : 'Private workspace'}{' '}
+          · {sample ? 'Temporary chats' : saveLabel(saveState)}
         </div>
       </aside>
       <section className="talk">
@@ -601,7 +530,7 @@ export default function Board({
           <button
             className="mobile-menu"
             onClick={() => collapse(!collapsed)}
-            title={tr(t.menu, 'Menu')}
+            title={'Menu'}
           >
             <Menu />
           </button>
@@ -614,17 +543,17 @@ export default function Board({
           </button>
           <div className="ml-auto flex gap-4">
             <button
-              title={tr(t.pinChat, 'Pin chat')}
+              title={'Pin chat'}
               aria-pressed={thread.pinned}
               onClick={() => update({ pinned: !thread.pinned })}
             >
               <Pin fill={thread.pinned ? 'currentColor' : 'none'} />
             </button>
-            <button title={tr(t.businessRequests, 'Business requests')} onClick={() => openPanel('Requests')}>
+            <button title={'Business requests'} onClick={() => openPanel('Requests')}>
               <ListChecks />
             </button>
             <button
-              title={tr(t.toggleWorkView, 'Toggle work view')}
+              title={'Toggle work view'}
               onClick={() => openPanel(panel ? '' : 'Browser')}
             >
               <PanelRight />
@@ -640,27 +569,17 @@ export default function Board({
               <h1>
                 {selected
                   ? selected.product
-                  : language === 'hi'
-                    ? `${t.greeting} ${name.split(' ')[0]}, ${t.greetingAsk}`
-                    : `Hi ${name.split(' ')[0]}, what’s on your list?`}
+                  : `Hi ${name.split(' ')[0]}, what’s on your list?`}
               </h1>
               <p>
                 {selected
-                  ? language === 'hi'
-                    ? `${selected.quantity} ${t.units} ${t.selectedUnits}`
-                    : `Let’s look at your ${selected.quantity} units together.`
+                  ? `Let’s look at your ${selected.quantity} units together.`
                   : profile && agent === 2
-                    ? language === 'hi'
-                      ? `${profile.business} ${t.focusFor} ${choiceHi(profile.priority)}`
-                      : `For ${profile.business}, let’s focus on ${profile.priority.toLowerCase()} across customers, suppliers and partners.`
-                    : language === 'hi'
-                      ? hi.landing.agentBios[agent]
-                      : agents[agent][2]}
+                    ? `For ${profile.business}, let’s focus on ${profile.priority.toLowerCase()} across customers, suppliers and partners.`
+                    : agents[agent][2]}
               </p>
               <div className="flex flex-wrap justify-center gap-2 mt-6">
-                {(language === 'hi'
-                  ? t.chips
-                  : [
+                {([
                       ['Find customers', 'Find suppliers', 'Draft a message'],
                       ['Draft a message', 'Follow up', 'Find partners'],
                       ['Find customers', 'Find suppliers', 'Do a business task'],
@@ -679,7 +598,7 @@ export default function Board({
             thread.turns.map(({ q, a }, i) => (
               <div key={i} className="exchange">
                 <div>{q}</div>
-                <div>{a || tr(t.thinking, 'Thinking…')}</div>
+                <div>{a || 'Thinking…'}</div>
               </div>
             ))
           )}
@@ -687,15 +606,15 @@ export default function Board({
         <div className="compose-zone">
           <div className="text-xs text-center mb-2 text-[var(--muted)]">
             {live && tools.chat
-              ? tr(t.aiChat, 'AI chat')
+              ? 'AI chat'
               : sample
-                ? tr(t.guidedDemo, 'Guided demo')
-                : tr(t.guidedMode, 'Guided mode')}{' '}
-            · {selected || (!sample && rows.length) ? tr(t.request, 'Request') : tr(t.example, 'Example')}:{' '}
+                ? 'Guided demo'
+                : 'Guided mode'}{' '}
+            · {selected || (!sample && rows.length) ? 'Request' : 'Example'}:{' '}
             <button className="font-semibold text-[var(--accent)]" onClick={() => openPanel('Quote')}>
               {context.product}
             </button>{' '}
-            {sample ? `· ${tr(t.simulatedMatches, 'Simulated matches')}` : `· ${tr(t.businessRecords, 'Business records')}`}
+            {sample ? `· ${'Simulated matches'}` : `· ${'Business records'}`}
           </div>
           {error && (
             <div role="alert" className="text-sm text-red-600">
@@ -717,9 +636,7 @@ export default function Board({
             )}
             <textarea
               placeholder={
-              language === 'hi'
-                ? `${agents[agent][0]} ${t.messageAgent}`
-                : `Message ${agents[agent][0]}…`
+              `Message ${agents[agent][0]}…`
             }
               value={text}
               maxLength={3500}
@@ -734,7 +651,7 @@ export default function Board({
             <div className="flex gap-4 items-center">
               <button
                 type="button"
-                title={tr(t.newBusinessRequest, 'New business request')}
+                title={'New business request'}
                 onClick={() => show('new')}
               >
                 <Plus />
@@ -744,20 +661,18 @@ export default function Board({
                 className="mr-auto text-sm"
                 onClick={() => openPanel('Services')}
               >
-                {tr(t.tools, 'Tools')}
+                {'Tools'}
               </button>
               <MediaInput
                 enabled={live && !!tools.chat}
                 attach={attach}
                 warn={warn}
                 fill={write}
-                voice={!!tools.voice}
-                language={language}
-              />
-              <VoiceInput fill={write} warn={warn} live={tools.voice} language={language} />
+                voice={!!tools.voice}              />
+              <VoiceInput fill={write} warn={warn} live={tools.voice} />
               <button
                 className="send"
-                aria-label={tr(t.send, 'Send')}
+                aria-label={'Send'}
                 disabled={(!text.trim() && !media) || busy}
               >
                 <ArrowUp />
@@ -771,14 +686,12 @@ export default function Board({
           <div className="bar">
             <strong>
               {panel === 'Browser'
-                ? tr(t.agentBrowser, 'Agent browser')
-                : language === 'hi'
-                  ? t.panels[panel] || panel
-                  : panel}
+                ? 'Agent browser'
+                : panel}
             </strong>
             <button
               className="ml-auto"
-              aria-label={tr(t.closeWorkView, 'Close work view')}
+              aria-label={'Close work view'}
               onClick={() => openPanel('')}
             >
               <X />
@@ -799,7 +712,7 @@ export default function Board({
                   <span>
                     <b>{label}</b>
                     <br />
-                    {language === 'hi' ? hi.landing.agentJobs[i] : job}
+                    {job}
                   </span>
                 </button>
               ))}
@@ -814,20 +727,17 @@ export default function Board({
                 )}
                 <button className="chip my-4" disabled={busy} onClick={() => edit(true)}>
                   {profile
-                    ? tr(t.editProfile, 'Edit business profile')
-                    : tr(t.tryOnboarding, 'Try business onboarding')}
+                    ? 'Edit business profile'
+                    : 'Try business onboarding'}
                 </button>
                 <p>
                   {sample
-                    ? tr(
-                        t.demoTemporary,
-                        'This demo is temporary. Sign up to save your business workspace.',
-                      )
-                    : tr(t.privateNote, 'Requests and decisions are private to your account.')}
+                    ? 'This demo is temporary. Sign up to save your business workspace.'
+                    : 'Requests and decisions are private to your account.'}
                 </p>
                 {sample ? (
                   <a className="btn black mt-5" href="/signup">
-                    {tr(t.signUp, 'Sign up')}
+                    {'Sign up'}
                   </a>
                 ) : (
                   <button
@@ -839,28 +749,22 @@ export default function Board({
                       })
                     }
                   >
-                    {tr(t.logOut, 'Log out')}
+                    {'Log out'}
                   </button>
                 )}
                 <label className="field my-5">
-                  {tr(t.preferences, 'Business preferences')}
+                  {'Business preferences'}
                   <textarea
                     className="border rounded-xl p-3 w-full"
                     value={preferences}
                     maxLength={1000}
                     onChange={(e) => remember(e.target.value)}
-                    placeholder={tr(
-                      t.preferencesPlaceholder,
-                      'City, customers, suppliers, terms, priorities…',
-                    )}
+                    placeholder={'City, customers, suppliers, terms, priorities…'}
                   />
                 </label>
                 <div className="text-sm">
-                  {tr(
-                    t.sharedNote,
-                    'Shared with the model when you use AI chat. Avoid sensitive details.',
-                  )}{' '}
-                  {sample ? tr(t.temporaryChats, 'Temporary demo') : saveLabel(saveState)}
+                  {'Shared with the model when you use AI chat. Avoid sensitive details.'}{' '}
+                  {sample ? 'Temporary demo' : saveLabel(saveState)}
                 </div>
                 <button
                   className="chip mt-4"
@@ -875,24 +779,24 @@ export default function Board({
                     )
                   }
                 >
-                  {tr(t.exportWorkspace, 'Export workspace')}
+                  {'Export workspace'}
                 </button>
                 <a className="block mt-6 font-semibold text-[var(--accent)]" href="/">
-                  {tr(t.backHome, 'Back to home')}
+                  {'Back to home'}
                 </a>
               </>
             )}
             {['Approvals', 'Requests'].includes(panel) && (
               <>
                 <button className="btn black mb-5" onClick={() => show('new')}>
-                  {tr(t.newRequest, 'New request')} <Plus size={16} />
+                  {'New request'} <Plus size={16} />
                 </button>
                 <p>
-                  {pending.length} {tr(t.awaitingReview, 'awaiting review')} ·{' '}
+                  {pending.length} {'awaiting review'} ·{' '}
                   {money(approved.reduce((sum, r) => sum + (sample ? saving(r) : variance(r)), 0))}{' '}
                   {sample
-                    ? tr(t.simulatedValueDifference, 'simulated value difference')
-                    : tr(t.belowApprovedLimits, 'below approved limits')}
+                    ? 'simulated value difference'
+                    : 'below approved limits'}
                 </p>
                 {(panel === 'Approvals' ? pending : rows).map((r) => (
                   <button
@@ -905,12 +809,10 @@ export default function Board({
                     <span>
                       <b>{r.product}</b>
                       <br />
-                      {language === 'hi'
-                        ? t.statuses[r.status] || r.status
-                        : r.status === 'Approved'
+                      {r.status === 'Approved'
                           ? r.ledger?.events.at(-1)?.label || r.status
                           : r.status}{' '}
-                      · {r.quantity} {tr(t.units, 'units')}
+                      · {r.quantity} {'units'}
                     </span>
                     <ChevronRight className="ml-auto" />
                   </button>
@@ -923,13 +825,13 @@ export default function Board({
                   <>
                     <iframe
                       className="w-full h-[65dvh] rounded-xl"
-                      title={tr(t.evidenceView, 'Agent browser evidence view')}
+                      title={'Agent browser evidence view'}
                       referrerPolicy="no-referrer"
                       sandbox="allow-scripts allow-same-origin allow-forms"
                       src={url}
                     />
                     <button className="chip" onClick={() => browse('')}>
-                      {tr(t.dismissLive, 'Dismiss live view')}
+                      {'Dismiss live view'}
                     </button>
                   </>
                 ) : (
@@ -937,17 +839,11 @@ export default function Board({
                     <div className="mini-browser">
                       <Globe size={54} />
                     </div>
-                    <h3>{tr(t.whereWork, 'Where should we work?')}</h3>
+                    <h3>{'Where should we work?'}</h3>
                     <p>
                       {tools.browser
-                        ? tr(
-                            t.obscuraReady,
-                            'Give the agent browser an HTTPS link. It researches read-only and saves evidence for your approval.',
-                          )
-                        : tr(
-                            t.obscuraNotConnected,
-                            'Agent browser is not connected yet. Add a provider key or host Obscura; no fake browsing.',
-                          )}
+                        ? 'Give the agent browser an HTTPS link. It researches read-only and saves evidence for your approval.'
+                        : 'Agent browser is not connected yet. Add a provider key or host Obscura; no fake browsing.'}
                     </p>
                     {tools.browser && (
                       <button
@@ -959,11 +855,11 @@ export default function Board({
                           )
                         }
                       >
-                        {tr(t.researchObscura, 'Research with agent browser')}
+                        {'Research with agent browser'}
                       </button>
                     )}
                     <button className="chip mt-5" onClick={() => openPanel('Quote')}>
-                      {tr(t.openMatches, 'Open matches')}
+                      {'Open matches'}
                     </button>
                   </div>
                 )}
@@ -971,12 +867,9 @@ export default function Board({
             )}
             {panel === 'Services' && (
               <>
-                <p>{tr(t.connections, 'Workspace connections')}</p>
+                <p>{'Workspace connections'}</p>
                 <div className="text-sm my-3">
-                  {tr(
-                    t.connectionsNote,
-                    'TinyASR voice stays on this device first. Whisper, agent browser and email run only after your approval. WhatsApp drafts open wa.me for you to send from your own number.',
-                  )}
+                  {'TinyASR voice stays on this device first. Whisper, agent browser and email run only after your approval. WhatsApp drafts open wa.me for you to send from your own number.'}
                 </div>
                 {tools.chat && (
                   <label className="flex gap-3 py-4">
@@ -988,42 +881,36 @@ export default function Board({
                         attach(null)
                       }}
                     />
-                    {tr(
-                      t.enableAi,
-                      'Enable AI for this tab, including sharing your business brief, preferences, attached frames and the displayed request’s matches.',
-                    )}
+                    {'Enable AI for this tab, including sharing your business brief, preferences, attached frames and the displayed request’s matches.'}
                   </label>
                 )}
                 <p>
-                  {tr(
-                    t.dailyLimit,
-                    'Connected tools share a daily limit of 100 requests per account, resetting at midnight UTC. Failed calls may count.',
-                  )}
+                  {'Connected tools share a daily limit of 100 requests per account, resetting at midnight UTC. Failed calls may count.'}
                 </p>
                 {services.map(([key, title, provider], serviceIndex) => (
                   <div key={key} className="entry">
                     <span>
-                      <b>{language === 'hi' ? t.services[serviceIndex][0] : title}</b>
+                      <b>{title}</b>
                       <br />
-                      {language === 'hi' ? t.services[serviceIndex][1] : provider}
+                      {provider}
                     </span>
                     <span className="ml-auto text-xs">
                       {key === 'whatsapp'
-                        ? tr(t.draftReady, 'Draft ready')
+                        ? 'Draft ready'
                         : tools[key]
-                          ? tr(t.connected, 'Connected')
-                          : tr(t.notConnected, 'Not connected')}
+                          ? 'Connected'
+                          : 'Not connected'}
                     </span>
                     {['browser', 'email', 'whatsapp'].includes(key) && (
                       <button className="chip" disabled={busy} onClick={() => run(key)}>
-                        {tr(t.use, 'Use')}
+                        {'Use'}
                       </button>
                     )}
                   </div>
                 ))}
                 {uid && (
                   <div className="mt-4 text-sm break-all">
-                    {tr(t.accountId, 'Account ID:')} {uid}
+                    {'Account ID:'} {uid}
                   </div>
                 )}
               </>
@@ -1032,26 +919,26 @@ export default function Board({
               <>
                 {!sample ? (
                   <>
-                    <small>{tr(t.partnerReplies, 'Partner replies')}</small>
-                    <h3>{(selected || rows[0])?.product || tr(t.newRequest, 'New request')}</h3>
+                    <small>{'Partner replies'}</small>
+                    <h3>{(selected || rows[0])?.product || 'New request'}</h3>
                     <p className="whitespace-pre-line my-6">
                       {selected || rows[0]
-                        ? summary(selected || rows[0], language)
-                        : tr(t.addRequest, 'Add a request and ask the team to find matches.')}
+                        ? summary(selected || rows[0])
+                        : 'Add a request and ask the team to find matches.'}
                     </p>
                   </>
                 ) : (
                   <>
-                    <small>{tr(t.simulatedComparison, 'Simulated comparison')}</small>
+                    <small>{'Simulated comparison'}</small>
                     <h3 className="mt-4">{context.product}</h3>
                     <p>
-                      {context.quantity} {tr(t.units, 'units')} · {money(context.paise)}{' '}
-                      {tr(t.maxEach, 'maximum each')}
+                      {context.quantity} {'units'} · {money(context.paise)}{' '}
+                      {'maximum each'}
                     </p>
                     {[
-                      [tr(t.closestMatch, 'Closest match'), offer(context)],
-                      [tr(t.localPartner, 'Local partner'), Math.round(context.paise * 0.98)],
-                      [tr(t.blockedMatch, 'Blocked match'), Math.round((context.paise * 154) / 150)],
+                      ['Closest match', offer(context)],
+                      ['Local partner', Math.round(context.paise * 0.98)],
+                      ['Blocked match', Math.round((context.paise * 154) / 150)],
                     ].map(([label, price]) => (
                       <div className="entry" key={label}>
                         {label}
@@ -1059,7 +946,7 @@ export default function Board({
                       </div>
                     ))}
                     <div className="my-6 font-semibold text-2xl">
-                      {money(saving(context))} {tr(t.valueDifference, 'value difference')}
+                      {money(saving(context))} {'value difference'}
                     </div>
                   </>
                 )}
@@ -1069,9 +956,9 @@ export default function Board({
                 >
                   {selected || rows.length
                     ? sample
-                      ? tr(t.reviewRequest, 'Review request')
-                      : tr(t.matchesTracking, 'Matches and tracking')
-                    : tr(t.newRequest, 'New request')}
+                      ? 'Review request'
+                      : 'Matches and tracking'
+                    : 'New request'}
                 </button>
                 {selected && (
                   <div className="grid gap-3 mt-6">
@@ -1086,11 +973,11 @@ export default function Board({
                         key={key}
                         onClick={() => run(key)}
                       >
-                        {language === 'hi' ? t.services[offset + 3][0] : label}
+                        {label}
                         {!tools[key]
-                          ? ` · ${tr(t.notConnected, 'Not connected')}`
+                          ? ` · ${'Not connected'}`
                           : key === 'payment' && selected.status !== 'Approved'
-                            ? ` · ${tr(t.approvalNeeded, 'Approval needed')}`
+                            ? ` · ${'Approval needed'}`
                             : ''}
                       </button>
                     ))}
@@ -1114,19 +1001,19 @@ export default function Board({
           if (busy) e.preventDefault()
         }}
         onClose={() => open('')}
-        aria-label={tr(t.newBusinessRequest, 'Business request')}
+        aria-label={'Business request'}
       >
         <div className="p-6 sm:p-9">
           <div className="flex justify-between mb-6 items-center">
             <small>
               {sample
-                ? tr(t.simulatedMatches, 'Simulated matches')
-                : tr(t.request, 'Business request')}
+                ? 'Simulated matches'
+                : 'Business request'}
             </small>
             <button
               disabled={busy}
               onClick={() => modal.current?.close()}
-              aria-label={tr(t.close, 'Close')}
+              aria-label={'Close'}
             >
               <X />
             </button>
@@ -1143,7 +1030,7 @@ export default function Board({
                   paise: Math.round(Number(data.get('price')) * 100),
                 }
                 if (!item.product)
-                    return warn(tr(t.enterRequest, 'Enter a business request.'))
+                    return warn('Enter a business request.')
                 perform(async () => {
                   const next = sample
                     ? crypto.randomUUID()
@@ -1157,22 +1044,22 @@ export default function Board({
                 })
               }}
             >
-              <h3>{tr(t.newRequest, 'New request')}</h3>
+              <h3>{'New request'}</h3>
               <label className="field relative">
-                {tr(t.whatFind, 'What should the team find or do?')}
+                {'What should the team find or do?'}
                 <input
                   className="pr-12!"
                   value={product}
                   onChange={(e) => fill(e.target.value)}
                   maxLength={90}
                   required
-                  placeholder={tr(t.whatFindPlaceholder, 'Customers for my bakery')}
+                  placeholder={'Customers for my bakery'}
                 />
-                <Voice fill={fill} language={language} />
+                <Voice fill={fill} />
               </label>
               <div className="grid grid-cols-2 gap-4 pt-5">
                 <label className="field">
-                  {tr(t.quantityTarget, 'Quantity or target')}
+                  {'Quantity or target'}
                   <input
                     name="quantity"
                     min={1}
@@ -1183,7 +1070,7 @@ export default function Board({
                   />
                 </label>
                 <label className="field">
-                  {tr(t.budgetEach, 'Budget or value ₹ each')}
+                  {'Budget or value ₹ each'}
                   <input
                     name="price"
                     type="number"
@@ -1197,10 +1084,10 @@ export default function Board({
               </div>
               <button className="btn orange w-full" disabled={busy}>
                 {busy
-                  ? tr(t.saving, 'Saving…')
+                  ? 'Saving…'
                   : sample
-                    ? tr(t.findMatches, 'Find matches')
-                    : tr(t.createRequest, 'Create request')}{' '}
+                    ? 'Find matches'
+                    : 'Create request'}{' '}
                 <ArrowRight size={18} />
               </button>
             </form>
@@ -1209,15 +1096,13 @@ export default function Board({
             <>
               <h3 className="break-words">{row.product}</h3>
               <p>
-                {row.quantity} {tr(t.targetBudget, 'target')} · {money(row.paise)}{' '}
-                {language === 'hi' ? '' : 'budget or value each'}
+                {row.quantity} {'target'} · {money(row.paise)}{' '}
+                {'budget or value each'}
               </p>
               {!sample ? (
                 <Sourcing
                   row={row}
-                  busy={busy}
-                  language={language}
-                  save={(data) =>
+                  busy={busy}                  save={(data) =>
                     perform(async () => {
                       const result = await request({
                         ...data,
@@ -1240,19 +1125,19 @@ export default function Board({
                   <div className="bg-white p-5 rounded-2xl my-5 space-y-4">
                     {[
                       [
-                        tr(t.blockedMatch, 'Blocked match'),
+                        'Blocked match',
                         Math.round((row.paise * 154) / 150),
-                        tr(t.blockedNote, 'Over limit after hidden costs'),
+                        'Over limit after hidden costs',
                       ],
                       [
-                        tr(t.localPartner, 'Local partner'),
+                        'Local partner',
                         Math.round(row.paise * 0.98),
-                        tr(t.standardMatch, 'Standard match'),
+                        'Standard match',
                       ],
                       [
-                        tr(t.closestMatch, 'Closest match'),
+                        'Closest match',
                         offer(row),
-                        tr(t.bestFit, 'Best fit · full costs checked'),
+                        'Best fit · full costs checked',
                       ],
                     ].map(([label, price, note]) => (
                       <div className="flex justify-between gap-2" key={label}>
@@ -1265,20 +1150,17 @@ export default function Board({
                     ))}
                   </div>
                   <div className="flex justify-between font-semibold text-xl">
-                    {tr(t.closestTotal, 'Closest match total')}{' '}
+                    {'Closest match total'}{' '}
                     <span>{money(offer(row) * row.quantity)}</span>
                   </div>
                   <div className="text-emerald-800 font-medium mt-2">
-                    {tr(t.valueDifference, 'Value difference')}: {money(saving(row))}
+                    {'Value difference'}: {money(saving(row))}
                   </div>
                   <p className="!text-sm my-4">
-                    {tr(
-                      t.exampleMatchesNote,
-                      'Example matches use fixed rates. Nobody will be contacted and no payment will be made.',
-                    )}
+                    {'Example matches use fixed rates. Nobody will be contacted and no payment will be made.'}
                   </p>
                   <div className="mb-5">
-                    <Chat key={row.id} index={2} item={row} language={language} />
+                    <Chat key={row.id} index={2} item={row} />
                   </div>
                   {row.status === 'Review' ? (
                     <div className="flex gap-3">
@@ -1287,20 +1169,20 @@ export default function Board({
                         className="btn outlineBtn flex-1"
                         onClick={() => decide('Declined')}
                       >
-                        {tr(t.decline, 'Decline')}
+                        {'Decline'}
                       </button>
                       <button
                         disabled={busy}
                         className="btn black flex-1"
                         onClick={() => decide('Approved')}
                       >
-                        {tr(t.approve, 'Approve')} <Check size={18} />
+                        {'Approve'} <Check size={18} />
                       </button>
                     </div>
                   ) : (
                     <button className="btn black w-full" onClick={() => modal.current?.close()}>
-                      {language === 'hi' ? t.statuses[row.status] || row.status : row.status} ·{' '}
-                      {tr(t.done, 'Done')}
+                      {row.status} ·{' '}
+                      {'Done'}
                     </button>
                   )}
                 </>
