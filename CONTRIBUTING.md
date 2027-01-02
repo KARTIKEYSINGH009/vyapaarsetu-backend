@@ -6,14 +6,22 @@ fixing; this is how to fix it so it can be merged safely.
 
 ## Workflow: fork, branch, PR
 
-1. Fork the repo you are changing:
-   - Full app / backend: https://github.com/KARTIKEYSINGH009/vyapaarsetu-backend
-   - UI sync + assets: https://github.com/KARTIKEYSINGH009/vyapaarsetu-frontend
+**One canonical repo, no mirror commits** (2 Jan 2027, see
+`docs/REPOSITORIES.md`): **vyapaarsetu-backend** is the full app and
+the GHCI 27 submission link — all changes land there first.
+vyapaarsetu-frontend is a UI companion/archive synced only at
+milestones by Kartikey; do not open the same change in both repos and
+do not delete either repo or its branches.
+
+1. Fork the canonical repo:
+   https://github.com/KARTIKEYSINGH009/vyapaarsetu-backend
 2. Clone your fork, create a branch: `git checkout -b fix/short-name`
    (or `feat/`, `ui/`, `demo/`).
 3. Make one focused change per branch. Small PRs merge fast.
 4. Run all checks and paste results in the PR:
-   `npm test && npm run typecheck && npm run build`
+   `npm run check` (asset verification, tests, typecheck, build).
+   CI runs the same gate once `.github/workflows/ci.yml` has been
+   added via the GitHub web UI (steps in `docs/PRODUCTION.md`).
 5. Open a pull request against `main`, fill the PR template, add
    before/after screenshots for any visible change (desktop + 360px
    mobile).

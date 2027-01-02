@@ -1,6 +1,7 @@
 'use client'
 import { blank, chosen, total, stages, type Order } from '@/lib/procurement'
 import { money } from './math'
+import { hi, type LanguageCode } from '@/lib/i18n'
 export function download(name: string, body: string) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([body], { type: 'text/plain;charset=utf-8' }))
@@ -8,28 +9,36 @@ export function download(name: string, body: string) {
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 10000)
 }
-export function summary(row: Order) {
+export function summary(row: Order, language: LanguageCode = 'en') {
   const { quotes } = row.ledger ?? blank()
+  const t = hi.workspace.sourcing
   return (
     [...quotes]
       .sort((a, b) => total(a, row.quantity) - total(b, row.quantity))
-      .map(
-        (q) =>
-          `${q.supplier} · ${q.reference}: ${money(total(q, row.quantity))} ready in ${q.days} days`,
+      .map((q) =>
+        language === 'hi'
+          ? `${q.supplier} · ${q.reference}: ${money(total(q, row.quantity))} ${t.readyIn} ${q.days} ${t.days}`
+          : `${q.supplier} · ${q.reference}: ${money(total(q, row.quantity))} ready in ${q.days} days`,
       )
       .join('\n') ||
-    'No replies recorded. Download the enquiry, send it yourself and enter replies to compare full costs.'
+    (language === 'hi'
+      ? t.noReplies
+      : 'No replies recorded. Download the enquiry, send it yourself and enter replies to compare full costs.')
   )
 }
 export default function Sourcing({
   row,
   busy,
   save,
+  language = 'en',
 }: {
   row: Order
   busy: boolean
   save: (data: Record<string, unknown>) => void
+  language?: LanguageCode
 }) {
+  const t = hi.workspace.sourcing
+  const pick = (hindi: string, english: string) => (language === 'hi' ? hindi : english)
   const { quotes, events } = row.ledger ?? blank(),
     accepted = chosen(row),
     budget = row.quantity * row.paise,
@@ -39,7 +48,7 @@ export default function Sourcing({
   return (
     <div className="space-y-5 my-5 break-words">
       <div className="flex justify-between items-center">
-        <b>Budget · {money(budget)}</b>
+        <b>{pick(t.budget, 'Budget')} · {money(budget)}</b>
         <button
           className="chip"
           onClick={() =>
@@ -49,12 +58,12 @@ export default function Sourcing({
             )
           }
         >
-          Download enquiry
+          {pick(t.downloadEnquiry, 'Download enquiry')}
         </button>
       </div>
       {row.status === 'Review' && (
         <details key={quotes.length} open={!quotes.length}>
-          <summary>Add partner reply</summary>
+          <summary>{pick(t.addReply, 'Add partner reply')}</summary>
           <form
             className="grid grid-cols-2 gap-4 py-4"
             onSubmit={(e) => {
@@ -73,18 +82,18 @@ export default function Sourcing({
             }}
           >
             <label className="field">
-              Customer, supplier or partner
+              {pick(t.partner, 'Customer, supplier or partner')}
               <input required name="supplier" maxLength={80} />
             </label>
             <label className="field">
-              Reply reference
+              {pick(t.reference, 'Reply reference')}
               <input required name="reference" maxLength={120} />
             </label>
             {[
-              ['unit', 'Unit price ₹'],
-              ['freight', 'Extra charges ₹'],
-              ['tax', 'Total tax ₹'],
-              ['days', 'Timing (days)'],
+              ['unit', pick(t.unitPrice, 'Unit price ₹')],
+              ['freight', pick(t.extraCharges, 'Extra charges ₹')],
+              ['tax', pick(t.totalTax, 'Total tax ₹')],
+              ['days', pick(t.timingDays, 'Timing (days)')],
             ].map(([k, l]) => (
               <label key={k} className="field">
                 {l}
@@ -99,12 +108,12 @@ export default function Sourcing({
               </label>
             ))}
             <button className="btn black col-span-2" disabled={busy}>
-              Record reply
+              {pick(t.recordReply, 'Record reply')}
             </button>
           </form>
         </details>
       )}
-      {quotes.length > 0 && <b>Full cost · lowest first</b>}
+      {quotes.length > 0 && <b>{pick(t.fullCost, 'Full cost · lowest first')}</b>}
       {quotes
         .map((q, i) => ({ q, i, cost: total(q, row.quantity) }))
         .sort((a, b) => a.cost - b.cost)
@@ -115,12 +124,14 @@ export default function Sourcing({
               <strong>{money(cost)}</strong>
             </div>
             <div className="text-sm">
-              {q.reference} · {q.days} days
+              {q.reference} · {q.days} {pick(t.days, 'days')}
               <br />
-              {money(q.unit)} each + {money(q.freight)} extra + {money(q.tax)} tax
+              {money(q.unit)} {pick(t.each, 'each')} + {money(q.freight)} {pick(t.extra, 'extra')}{' '}
+              + {money(q.tax)} {pick(t.tax, 'tax')}
             </div>
             <div>
-              {money(Math.abs(budget - cost))} {cost > budget ? 'over' : 'under'} budget
+              {money(Math.abs(budget - cost))}{' '}
+              {cost > budget ? pick(t.overBudget, 'over budget') : pick(t.underBudget, 'under budget')}
             </div>
             {row.status === 'Review' && cost <= budget && (
               <button
@@ -135,10 +146,10 @@ export default function Sourcing({
                     save({ action: 'decide', status: 'Approved', choice: i })
                 }}
               >
-                Approve match
+                {pick(t.approveMatch, 'Approve match')}
               </button>
             )}
-            {accepted === q && <b>Selected</b>}
+            {accepted === q && <b>{pick(t.selected, 'Selected')}</b>}
           </article>
         ))}
       {accepted && (
@@ -152,7 +163,7 @@ export default function Sourcing({
               )
             }
           >
-            Download agreement draft
+            {pick(t.downloadAgreement, 'Download agreement draft')}
           </button>
           {next && next !== 'Approved' && (
             <form
@@ -168,25 +179,31 @@ export default function Sourcing({
             >
               <label className="field">
                 {next === 'Ordered'
-                  ? 'Agreement / invoice number'
+                  ? pick(t.agreementNumber, 'Agreement / invoice number')
                   : next === 'Dispatched'
-                    ? 'Carrier and tracking reference'
-                    : 'Receipt reference'}
+                    ? pick(t.trackingReference, 'Carrier and tracking reference')
+                    : pick(t.receiptReference, 'Receipt reference')}
                 <input required name="note" maxLength={150} />
               </label>
               <button className="chip mt-3" disabled={busy}>
-                Mark {next.toLowerCase()}
+                {language === 'hi'
+                  ? `${t.markStage} ${t.stages[next] ?? next}`
+                  : `Mark ${next.toLowerCase()}`}
               </button>
             </form>
           )}
         </>
       )}
       <div className="text-sm">
-        Business records only. Verify match details independently. Nothing is sent or charged here.
+        {pick(
+          t.recordsOnly,
+          'Business records only. Verify match details independently. Nothing is sent or charged here.',
+        )}
       </div>
       {events.map((e, i) => (
         <div className="text-sm" key={i}>
-          <b>{e.label}</b> · {new Date(e.at).toLocaleString()}
+          <b>{language === 'hi' ? (t.stages[e.label] ?? e.label) : e.label}</b> ·{' '}
+          {new Date(e.at).toLocaleString(language === 'hi' ? 'hi-IN' : undefined)}
           <br />
           {e.note}
         </div>
@@ -200,7 +217,7 @@ export default function Sourcing({
               save({ action: 'decide', status: 'Declined' })
           }}
         >
-          Decline request
+          {pick(t.declineRequest, 'Decline request')}
         </button>
       )}
     </div>

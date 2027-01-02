@@ -16,6 +16,8 @@ import { Brand } from './Home'
 import Mascot from './Mascot'
 import { agents } from './agents'
 import { request } from './request'
+import LanguageToggle, { useLanguage } from './Language'
+import { hi, briefHi, choiceHi, issueHi } from '@/lib/i18n'
 const titles = [
   'Your business',
   'Registered office',
@@ -45,7 +47,13 @@ const examples: Partial<Business> = {
   goal: '35',
 }
 type Place = Pick<Business, 'pin' | 'locality' | 'district' | 'state'>
-function Places({ select }: { select: (place: Place) => void }) {
+function Places({
+  select,
+  language = 'en',
+}: {
+  select: (place: Place) => void
+  language?: 'en' | 'hi'
+}) {
   const [term, type] = useState(''),
     [rows, list] = useState<Place[]>([]),
     [active, point] = useState(0),
@@ -63,10 +71,20 @@ function Places({ select }: { select: (place: Place) => void }) {
         const results = await r.json()
         if (!c.signal.aborted) {
           list(results)
-          say(results.length ? '' : 'No match. Search by PIN, then type your locality below.')
+          say(
+            results.length
+              ? ''
+              : language === 'hi'
+                ? hi.onboarding.places.noMatch
+                : 'No match. Search by PIN, then type your locality below.',
+          )
         }
       } catch {
-        if (!c.signal.aborted) say('Directory unavailable. Please retry.')
+        if (!c.signal.aborted) say(
+            language === 'hi'
+              ? hi.onboarding.places.unavailable
+              : 'Directory unavailable. Please retry.',
+          )
       }
     }, 180)
     return () => {
@@ -82,14 +100,18 @@ function Places({ select }: { select: (place: Place) => void }) {
   return (
     <div className="col-span-full relative">
       <label className="field">
-        Find your postal area
+        {language === 'hi' ? hi.onboarding.places.label : 'Find your postal area'}
         <input
           role="combobox"
           aria-controls="places"
           aria-expanded={!!rows.length}
           aria-activedescendant={rows.length ? 'place' + active : undefined}
           autoComplete="off"
-          placeholder="Type a locality, district or six-digit PIN"
+          placeholder={
+            language === 'hi'
+              ? hi.onboarding.places.placeholder
+              : 'Type a locality, district or six-digit PIN'
+          }
           value={term}
           onChange={(e) => type(e.target.value)}
           onKeyDown={(e) => {
@@ -110,7 +132,7 @@ function Places({ select }: { select: (place: Place) => void }) {
       <div
         id="places"
         role="listbox"
-        aria-label="Postal areas"
+        aria-label={language === 'hi' ? hi.onboarding.places.listLabel : 'Postal areas'}
         className="absolute z-10 w-full max-h-48 overflow-auto bg-[var(--surface)] shadow-xl rounded-xl"
       >
         {rows.map((p, i) => (
@@ -135,7 +157,10 @@ function Places({ select }: { select: (place: Place) => void }) {
         ))}
       </div>
       <div role="status" className="text-xs mt-2">
-        {hint || 'Missing locality? Select your PIN above, then enter the locality manually.'}
+        {hint ||
+          (language === 'hi'
+            ? hi.onboarding.places.missing
+            : 'Missing locality? Select your PIN above, then enter the locality manually.')}
       </div>
     </div>
   )
@@ -164,6 +189,8 @@ export default function Onboarding({
     [publishListings, setPublishListings] = useState(false)
   const agent = [2, 4, 0, 5, 2][step],
     heading = useRef<HTMLHeadingElement>(null)
+  const { language, choose: chooseLanguage } = useLanguage()
+  const label = (k: Key) => (language === 'hi' ? hi.onboarding.labels[k] : labels[k])
   useEffect(() => {
     heading.current?.focus({ preventScroll: true })
     window.scrollTo(0, 0)
@@ -186,7 +213,11 @@ export default function Onboarding({
     const k = steps.flat().find((k) => e[k])
     if (k) {
       go(steps.findIndex((group) => group.some((key) => key === k)))
-      warn(`Please correct ${labels[k].toLowerCase()} before we continue.`)
+      warn(
+        language === 'hi'
+          ? `${hi.onboarding.correctField} ${hi.onboarding.labels[k]}`
+          : `Please correct ${labels[k].toLowerCase()} before we continue.`,
+      )
       requestAnimationFrame(() => document.getElementById(k)?.focus())
     }
   }
@@ -202,7 +233,12 @@ export default function Onboarding({
       jump(step + 1)
       return
     }
-    if (!approved) return warn('Please confirm the information is accurate.')
+    if (!approved)
+      return warn(
+        language === 'hi'
+          ? hi.onboarding.confirmInfo
+          : 'Please confirm the information is accurate.',
+      )
     wait(true)
     try {
       if (!sample) {
@@ -221,7 +257,13 @@ export default function Onboarding({
       }
       done(details)
     } catch (e) {
-      warn(e instanceof Error ? e.message : 'Could not save. Try again.')
+      warn(
+        language === 'hi'
+          ? hi.onboarding.couldNotSave
+          : e instanceof Error
+            ? e.message
+            : 'Could not save. Try again.',
+      )
     } finally {
       wait(false)
     }
@@ -230,7 +272,9 @@ export default function Onboarding({
     <main className="max-w-[1220px] mx-auto px-5 md:px-10 pb-16">
       <div className="flex items-center justify-between py-7">
         <Brand />
-        <button
+        <div className="flex items-center gap-5">
+          <LanguageToggle language={language} choose={chooseLanguage} />
+          <button
           className="text-sm font-semibold text-[var(--accent)]"
           onClick={
             initial || sample
@@ -241,13 +285,27 @@ export default function Onboarding({
                 }
           }
         >
-          {initial || sample ? 'Cancel' : 'Sign out'}
-        </button>
+            {initial || sample
+              ? language === 'hi'
+                ? hi.onboarding.cancel
+                : 'Cancel'
+              : language === 'hi'
+                ? hi.onboarding.signOut
+                : 'Sign out'}
+          </button>
+        </div>
       </div>
       <div className="grid lg:grid-cols-[.8fr_1.4fr] gap-8 lg:gap-16 items-start">
         <aside className="rounded-[32px] bg-[#153d37] text-[#fff9ed] p-5 lg:p-10 lg:sticky lg:top-6">
           <div className="text-xs tracking-widest uppercase text-[#ffba91]">
-            {sample ? 'Preview · not saved' : 'Business profile'} · {step + 1} / 5
+            {sample
+              ? language === 'hi'
+                ? hi.onboarding.previewNotSaved
+                : 'Preview · not saved'
+              : language === 'hi'
+                ? hi.onboarding.businessProfile
+                : 'Business profile'}{' '}
+            · {step + 1} / 5
           </div>
           <div className="flex gap-1.5 my-4">
             {titles.map((t, i) => (
@@ -265,7 +323,9 @@ export default function Onboarding({
             </div>
             <div aria-live="polite">
               <b className="text-[#ffba91]">{agents[agent][0]}</b>
-              <div className="lg:text-xl leading-snug mt-1">{msg || guidance[step]}</div>
+              <div className="lg:text-xl leading-snug mt-1">
+                {msg || (language === 'hi' ? hi.onboarding.guidance[step] : guidance[step])}
+              </div>
             </div>
           </div>
         </aside>
@@ -282,7 +342,7 @@ export default function Onboarding({
             tabIndex={-1}
             className="!text-[clamp(36px,4vw,62px)] !leading-tight mb-6 outline-none"
           >
-            {titles[step]}
+            {language === 'hi' ? hi.onboarding.titles[step] : titles[step]}
           </h1>
           {step < 4 ? (
             <div className="grid sm:grid-cols-2 gap-5 stage" key={step}>
@@ -305,11 +365,11 @@ export default function Onboarding({
                 >
                   {k === 'locality' && (
                     <div className="mb-5">
-                      <Places select={patch} />
+                      <Places select={patch} language={language} />
                     </div>
                   )}
                   <label className="field" htmlFor={k}>
-                    {labels[k]}
+                    {label(k)}
                     {choices[k] ? (
                       <select
                         id={k}
@@ -322,9 +382,11 @@ export default function Onboarding({
                           })
                         }
                       >
-                        <option value="">Choose…</option>
+                        <option value="">{language === 'hi' ? hi.onboarding.choose : 'Choose…'}</option>
                         {choices[k]?.map((v) => (
-                          <option key={v}>{v}</option>
+                          <option key={v} value={v}>
+                            {language === 'hi' ? choiceHi(v) : v}
+                          </option>
                         ))}
                       </select>
                     ) : (
@@ -345,8 +407,13 @@ export default function Onboarding({
                         }
                         maxLength={k === 'gstin' ? 15 : 180}
                         placeholder={
+                          (language === 'hi' ? hi.onboarding.examples[k] : undefined) ||
                           examples[k] ||
-                          (['pin', 'district', 'state'].includes(k) ? 'Select postal area' : '')
+                          (['pin', 'district', 'state'].includes(k)
+                            ? language === 'hi'
+                              ? hi.onboarding.selectPostal
+                              : 'Select postal area'
+                            : '')
                         }
                         onChange={(e) => patch({ [k]: e.target.value })}
                       />
@@ -354,7 +421,7 @@ export default function Onboarding({
                   </label>
                   {errors[k] && (
                     <div role="alert" className="text-sm text-[var(--accent)] mt-1">
-                      {errors[k]}
+                      {language === 'hi' ? issueHi(errors[k] as string) : errors[k]}
                     </div>
                   )}
                 </div>
@@ -364,23 +431,26 @@ export default function Onboarding({
             <div className="space-y-5">
               {steps.map((fields, i) => (
                 <details key={i} className="border-b border-current/20 pb-3" open={i === 0}>
-                  <summary>{titles[i]}</summary>
+                  <summary>{language === 'hi' ? hi.onboarding.titles[i] : titles[i]}</summary>
                   {fields.filter(visible).map((k) => (
                     <div key={k} className="grid grid-cols-2 gap-3 py-1 text-sm">
-                      <span>{labels[k]}</span>
-                      <b className="break-words">{b[k] || '—'}</b>
+                      <span>{label(k)}</span>
+                      <b className="break-words">
+                        {(language === 'hi' ? choiceHi(b[k]) : b[k]) || '—'}
+                      </b>
                     </div>
                   ))}
                   <button className="font-semibold text-[var(--accent)] mt-3" type="button" onClick={() => jump(i)}>
-                    Edit
+                    {language === 'hi' ? hi.onboarding.edit : 'Edit'}
                   </button>
                 </details>
               ))}
               <div className="rounded-2xl p-5 bg-current/5 text-sm">
-                <b>Agent brief</b>
-                <div className="my-2">{brief(b)}</div>Only this summary is included from your
-                profile when you enable AI chat. Your GSTIN, street address and contact details stay
-                out of it.
+                <b>{language === 'hi' ? hi.onboarding.agentBrief : 'Agent brief'}</b>
+                <div className="my-2">{language === 'hi' ? briefHi(b) : brief(b)}</div>
+                {language === 'hi'
+                  ? hi.onboarding.briefNote
+                  : 'Only this summary is included from your profile when you enable AI chat. Your GSTIN, street address and contact details stay out of it.'}
               </div>
               <label className="flex gap-3 items-start text-sm">
                 <input
@@ -389,8 +459,9 @@ export default function Onboarding({
                   checked={approved}
                   onChange={(e) => confirm(e.target.checked)}
                 />
-                I confirm these details are accurate. Directory and format checks do not verify
-                identity or occupancy.
+                {language === 'hi'
+                  ? hi.onboarding.confirmAccurate
+                  : 'I confirm these details are accurate. Directory and format checks do not verify identity or occupancy.'}
               </label>
               <label className="flex gap-3 items-start text-sm">
                 <input
@@ -399,8 +470,9 @@ export default function Onboarding({
                   checked={publishListings}
                   onChange={(e) => setPublishListings(e.target.checked)}
                 />
-                Show my offer and need to potential matches. Other businesses see only the trade,
-                broad area and match reasons until both sides approve an introduction.
+                {language === 'hi'
+                  ? hi.onboarding.publish
+                  : 'Show my offer and need to potential matches. Other businesses see only the trade, broad area and match reasons until both sides approve an introduction.'}
               </label>
             </div>
           )}
@@ -418,17 +490,25 @@ export default function Onboarding({
                 onClick={() => jump(step - 1)}
               >
                 <ArrowLeft size={16} />
-                Back
+                {language === 'hi' ? hi.onboarding.back : 'Back'}
               </button>
             )}
             <button disabled={busy} className="btn black ml-auto">
               {busy
-                ? 'Saving…'
+                ? language === 'hi'
+                  ? hi.onboarding.saving
+                  : 'Saving…'
                 : step === 4
                   ? sample
-                    ? 'Finish preview'
-                    : 'Save profile'
-                  : 'Continue'}
+                    ? language === 'hi'
+                      ? hi.onboarding.finishPreview
+                      : 'Finish preview'
+                    : language === 'hi'
+                      ? hi.onboarding.saveProfile
+                      : 'Save profile'
+                  : language === 'hi'
+                    ? hi.onboarding.continue
+                    : 'Continue'}
               {step === 4 ? <Check size={18} /> : <ArrowRight size={18} />}
             </button>
           </div>

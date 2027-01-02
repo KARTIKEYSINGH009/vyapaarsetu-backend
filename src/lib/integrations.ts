@@ -121,31 +121,6 @@ export function draftEmail(input: { to: string; subject: string; body: string })
   return { to, subject, body, status: "draft_awaiting_approval" as const };
 }
 
-async function gmailAccessToken(env: Record<string,string|undefined> = process.env): Promise<string> {
-  if (env.GMAIL_ACCESS_TOKEN) return env.GMAIL_ACCESS_TOKEN;
-  if (!env.GMAIL_REFRESH_TOKEN || !env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) {
-    throw new Error("Gmail OAuth is not configured.");
-  }
-  const res = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: env.GOOGLE_CLIENT_ID,
-      client_secret: env.GOOGLE_CLIENT_SECRET,
-      refresh_token: env.GMAIL_REFRESH_TOKEN,
-      grant_type: "refresh_token",
-    }),
-  });
-  if (!res.ok) throw new Error(`Gmail token refresh failed (${res.status}).`);
-  const data = (await res.json()) as { access_token?: string };
-  if (!data.access_token) throw new Error("Gmail token refresh returned no access token.");
-  return data.access_token;
-}
-
-function base64Url(input: string) {
-  return Buffer.from(input, "utf8").toString("base64url");
-}
-
 export async function sendEmail(input: { to: string; subject: string; body: string }) {
   const draft = draftEmail(input);
   const env = process.env;

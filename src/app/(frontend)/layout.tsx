@@ -4,6 +4,7 @@ import Script from 'next/script'
 import { BodyCustomCode, renderHeadCustomCode } from '@/lib/make-custom-code'
 import { makeSiteSettings, sanitizeHtmlAttribute } from '@/lib/make-site-settings'
 import './styles.css'
+import { SkipLink } from './Language'
 
 const defaultTitle = 'VyapaarSetu — Business Bridge for any business'
 const title = makeSiteSettings.title ?? defaultTitle
@@ -57,11 +58,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="min-h-screen antialiased">
         <BodyCustomCode html={customScripts?.bodyStart} />
-        {addBypassLinks && (
-          <a className="figma-bypass-link" href="#root">
-            Skip to content
-          </a>
-        )}
+        {addBypassLinks && <SkipLink />}
         <div id="root" tabIndex={-1}>
           {children}
         </div>

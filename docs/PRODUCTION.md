@@ -13,6 +13,37 @@ as 60,000-character base64 parts beside their target paths and decoded during
 build. Run `npm run assets:encode` after intentionally replacing an asset;
 never edit a part by hand.
 
+## CI workflow (add once via the GitHub web UI)
+
+`.github/workflows/ci.yml` is ready locally: Node 22 (engines floor
+>=22.18), `npm ci`, asset verification, tests, typecheck and the
+production build, on every push and pull request. It is **not pushed
+yet**: the GitHub connector used for code pushes has no workflows
+permission and returns 403 for workflow files, so do not claim CI is
+running until the steps below are done and a green run is visible.
+
+Kartikey or Dhyey, once, in the canonical repo
+(`KARTIKEYSINGH009/vyapaarsetu-backend`):
+
+1. Open the repo on github.com and go to the **Actions** tab.
+2. Choose **set up a workflow yourself** (or **New workflow**).
+3. Name the file `ci.yml` so the path is `.github/workflows/ci.yml`.
+4. Delete the template text and paste the exact contents of the local
+   `.github/workflows/ci.yml` from this app.
+5. Commit directly to `main` (web UI commits can create workflow
+   files; the connector cannot).
+6. Open the **Actions** tab and confirm the first **CI** run starts.
+   It must go green through install, asset verification, tests,
+   typecheck and build before anyone says CI is live.
+7. Optional but recommended: **Settings → Branches → Add branch
+   protection rule** for `main`, require the **CI** status check
+   before merging.
+
+Repository roles and paste-ready GitHub descriptions are in
+`docs/REPOSITORIES.md`: vyapaarsetu-backend is canonical and the
+submission link; vyapaarsetu-frontend is a milestone-synced UI
+companion/archive. No more mirror commits.
+
 ## Health and monitoring
 
 `GET /api/health` returns database status, latency and boolean readiness for

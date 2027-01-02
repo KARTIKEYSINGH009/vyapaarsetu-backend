@@ -43,3 +43,12 @@ export const speechLanguage = () =>
   typeof localStorage !== 'undefined' && localStorage.getItem('vs-language') === 'hi'
     ? 'hi-IN'
     : 'en-IN'
+
+export function SkipLink() {
+  const { language } = useLanguage()
+  return (
+    <a className="figma-bypass-link" href="#root">
+      {language === 'hi' ? 'सामग्री पर जाएँ' : 'Skip to content'}
+    </a>
+  )
+}

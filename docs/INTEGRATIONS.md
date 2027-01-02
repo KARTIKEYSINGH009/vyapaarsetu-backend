@@ -1,5 +1,24 @@
 # VyapaarSetu integrations
 
+## Status today (honest, 2 Jan 2027)
+
+Nothing in this table is live-connected in production yet except the
+WhatsApp owner-send draft flow. Code paths exist and are tested; each
+row stays **not configured** in `/api/health` until its key or host is
+added in Vercel and the flow is smoke-tested end to end.
+
+| Integration | Health field | Needs | Status |
+|---|---|---|---|
+| Obscura agent browser | `browserConfigured` | Docker/VPS host behind TLS, `OBSCURA_CDP_URL` (`wss://…`), `OBSCURA_CDP_TOKEN` | Not configured — no host yet |
+| Whisper voice fallback | `whisperConfigured` | `OPENAI_API_KEY`, or self-hosted `WHISPER_API_URL` (+ `WHISPER_API_KEY` if it requires one) | Not configured — TinyASR/browser voice is first |
+| Email send (Brevo) | `emailSendConfigured` | `BREVO_API_KEY` + verified-sender `MAIL_FROM` | Not configured — verification/reset/invite mail does not send until then |
+| Gmail read/send | `gmailReadConfigured` | Per-workspace Gmail OAuth (not built) | Disabled by design; a deployment-wide Gmail token is ignored |
+| LLM (Gemini/OpenAI) | `llmConfigured` | `GEMINI_API_KEY` or `OPENAI_API_KEY` (optional `GEMINI_MODEL`/`OPENAI_MODEL`) | Not configured — deterministic/scripted fallback, labelled |
+| WhatsApp drafts | `whatsappOwnerSendReady` | Nothing | Ready — draft plus `wa.me` link, owner taps send |
+
+Environment names and comments live in `.env.example`. Secrets belong
+only in Vercel/local env, never in Git, docs or screenshots.
+
 ## Obscura agent browser
 
 Obscura is the Apache-2.0 open-source headless browser from
@@ -78,3 +97,12 @@ No fake WhatsApp API sending is used. Pico saves a draft in
 
 A WhatsApp Business Platform number is only needed later for automated API
 sending, templates and inbound webhooks.
+
+## LLM (Gemini or OpenAI)
+
+Extraction, negotiation and live chat use `GEMINI_API_KEY` first, else
+`OPENAI_API_KEY` (`GEMINI_MODEL`/`OPENAI_MODEL` override the default
+models). With no key, the deterministic money engine and scripted
+fallbacks run and stay labelled as such; nothing claims to be a live
+LLM specialist. Adding a key is not enough on its own: evaluate the
+live answers before presenting them as connected.

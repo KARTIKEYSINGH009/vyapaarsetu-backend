@@ -1,12 +1,16 @@
 'use client'
 import { useState, useRef, useEffect } from 'react'
 import { Palette, Check } from 'lucide-react'
+import { hi, type LanguageCode } from '@/lib/i18n'
 const palettes = [
   ['day', 'Light', '#dededb'],
   ['night', 'Dark', '#202425'],
   ['winter', 'Winter', '#88bbdb'],
 ]
-export default function Theme({ dashboard = false }: { dashboard?: boolean } = {}) {
+export default function Theme({
+  dashboard = false,
+  language = 'en',
+}: { dashboard?: boolean; language?: LanguageCode } = {}) {
   const [open, set] = useState(false),
     [mode, pick] = useState('day')
   const host = useRef<HTMLDivElement>(null)
@@ -26,8 +30,8 @@ export default function Theme({ dashboard = false }: { dashboard?: boolean } = {
       }}
     >
       <button
-        title="Choose theme"
-        aria-label="Choose theme"
+        title={language === 'hi' ? hi.workspace.theme.choose : 'Choose theme'}
+        aria-label={language === 'hi' ? hi.workspace.theme.choose : 'Choose theme'}
         aria-expanded={open}
         className="theme"
         onClick={() => {
@@ -52,7 +56,9 @@ export default function Theme({ dashboard = false }: { dashboard?: boolean } = {
               }}
             >
               <span style={{ background: color }} className="size-5 rounded-full" />
-              {label}
+              {language === 'hi'
+                ? hi.workspace.theme[id as keyof typeof hi.workspace.theme]
+                : label}
               {mode === id && <Check size={16} />}
             </button>
           ))}

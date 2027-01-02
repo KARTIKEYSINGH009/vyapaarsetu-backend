@@ -32,8 +32,19 @@ platform that does automated work itself, starting with vyapaar.
 | Website (Kartikey's exact UI) | https://vyapaarsetu-ai.vercel.app |
 | Judge demo (read-only, no login) | https://vyapaarsetu-ai.vercel.app/judge-demo |
 | Personal agent (sign-in) | https://vyapaarsetu-ai.vercel.app/agent-flow |
-| Frontend / UI + assets repo | https://github.com/KARTIKEYSINGH009/vyapaarsetu-frontend |
-| This repo (full merged app, submit this link) | https://github.com/KARTIKEYSINGH009/vyapaarsetu-backend |
+| **This repo — canonical full app, submit this link** | https://github.com/KARTIKEYSINGH009/vyapaarsetu-backend |
+| UI companion / archive (milestone sync only) | https://github.com/KARTIKEYSINGH009/vyapaarsetu-frontend |
+
+**One canonical repo, no mirror commits** (2 Jan 2027):
+vyapaarsetu-backend is the full app and the GHCI 27 submission link;
+every change lands there first. vyapaarsetu-frontend is Kartikey's
+exact UI/assets as a reference snapshot, synced only at milestones,
+never commit-by-commit. Neither repo is deleted. Full policy and
+paste-ready GitHub descriptions: [docs/REPOSITORIES.md](docs/REPOSITORIES.md).
+CI (`.github/workflows/ci.yml`) is ready locally but must be added
+once via the GitHub web UI — exact steps in
+[docs/PRODUCTION.md](docs/PRODUCTION.md); do not claim CI is running
+until a green Actions run exists.
 
 ## Honest state
 
@@ -55,7 +66,11 @@ platform that does automated work itself, starting with vyapaar.
   begin when real owners join.
 - TinyASR on-device voice packs: English, Hindi, Marathi, Gujarati,
   Tamil, Telugu and Bengali, lazy-downloaded from Kartikey's fork and
-  cached for offline use. Interface copy is English/Hindi; full interface
+  cached for offline use. Interface copy is English/Hindi for the
+  landing, onboarding and workspace key flows (clean Devanagari, one
+  language at a time; copy in `src/lib/i18n.ts`). Legal pages,
+  login/signup forms, server errors, live LLM answers, film narration
+  and user-entered data stay in their source language; full interface
   translation for every voice language is not claimed.
 - Money is **deterministic integer-paise code**, never LLM arithmetic.
   Specialists are deterministic today and LLM-ready; extraction and
@@ -65,9 +80,14 @@ platform that does automated work itself, starting with vyapaar.
   Aster (claimed ₹14.45, hidden freight), JarWala **₹14.60** solo,
   PackPro **₹13.90** pooled, pool **5 founders / 5,000 units**,
   saving **₹1,100**. Never ₹2,300. (Rupee sign used in product UI.)
-- Email sending is Brevo-ready but not connected until a verified sender is
-  configured. Gmail inbox reading is disabled until per-workspace OAuth is
-  implemented; a shared mailbox token is never used across tenants.
+- Integrations are built but not live-connected: Obscura needs a
+  Docker/VPS host, Whisper an OpenAI key or self-hosted endpoint, email
+  send a Brevo key with a verified sender (verification/reset/invite
+  mail depends on it), and the LLM a Gemini/OpenAI key. Gmail reading
+  is disabled until per-workspace OAuth is implemented; a shared
+  mailbox token is never used across tenants. WhatsApp drafts are
+  ready today as owner-send `wa.me` links. Status table and setup:
+  [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md).
 
 ## Architecture
 
@@ -105,8 +125,15 @@ Environment variables (names only; values stay in `.env.local` / Vercel):
 | `SESSION_SECRET` | Yes | Long random session signing secret |
 | `APP_URL` | Yes | App origin, e.g. `https://vyapaarsetu-ai.vercel.app` |
 | `NEXT_PUBLIC_SITE_URL` | Yes | Public site origin |
-| `GEMINI_API_KEY` / `OPENAI_API_KEY` | No | Live LLM extraction/negotiation; deterministic fallback without |
+| `GEMINI_API_KEY` / `OPENAI_API_KEY` (+ `GEMINI_MODEL` / `OPENAI_MODEL`) | No | Live LLM extraction/negotiation; deterministic fallback without |
+| `WHISPER_API_URL`, `WHISPER_API_KEY`, `WHISPER_MODEL` | No | Self-hosted Whisper fallback; TinyASR voice is first |
+| `OBSCURA_CDP_URL`, `OBSCURA_CDP_TOKEN` | No | Self-hosted Obscura browser (`wss://` + token, Docker/VPS) |
+| `BREVO_API_KEY`, `MAIL_FROM`, `MAIL_FROM_NAME` | No | Brevo email send with a verified sender |
 | `CORS_ORIGINS`, `SESSION_COOKIE_SAMESITE`, `SESSION_COOKIE_DOMAIN` | No | Cross-origin split-deployment tuning |
+
+Gmail has no env switch: it stays disabled until per-workspace OAuth
+exists, and a deployment-wide Gmail token is ignored. Full list with
+status comments in `.env.example`.
 
 ## Checks
 

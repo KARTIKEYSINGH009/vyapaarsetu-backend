@@ -80,11 +80,28 @@ test('Hindi matching and unit synonyms work', () => {
 
 test('provider readiness and production runbook are documented', () => {
   const env = read('.env.example')
-  for (const key of ['OBSCURA_CDP_URL', 'OBSCURA_CDP_TOKEN', 'WHISPER_API_URL', 'BREVO_API_KEY', 'GMAIL_REFRESH_TOKEN']) {
-    assert.match(env, new RegExp(key))
+  for (const key of [
+    'OBSCURA_CDP_URL', 'OBSCURA_CDP_TOKEN', 'WHISPER_API_URL', 'WHISPER_API_KEY',
+    'BREVO_API_KEY', 'MAIL_FROM', 'GEMINI_API_KEY', 'OPENAI_API_KEY',
+  ]) {
+    assert.match(env, new RegExp(`^${key}=`, 'm'), key)
   }
+  // Gmail is per-workspace OAuth or nothing: no deployment-wide token
+  // may be offered as configuration, in env example or code.
+  assert.doesNotMatch(env, /^GMAIL_(REFRESH|ACCESS)_TOKEN=/m)
+  assert.doesNotMatch(read('src/lib/integrations.ts'), /GMAIL_REFRESH_TOKEN|gmailAccessToken/)
+  assert.match(read('docs/INTEGRATIONS.md'), /Not configured/)
+  assert.match(read('docs/REPOSITORIES.md'), /no mirror commits/i)
+  assert.match(read('docs/PRODUCTION.md'), /GitHub web UI/)
+  const ci = read('.github/workflows/ci.yml')
+  for (const step of ['npm ci', 'assets:verify', 'npm test', 'typecheck', 'npm run build']) {
+    assert.match(ci, new RegExp(step.replace(':', '\\:')), step)
+  }
+  assert.match(ci, /node-version: 22/)
   assert.match(read('docs/PRODUCTION.md'), /verified backup/)
   assert.match(read('src/app/api/health/route.ts'), /whatsappOwnerSendReady/)
+  assert.match(read('src/app/api/health/route.ts'), /gmailReadConfigured/)
+  assert.match(read('src/app/api/health/route.ts'), /emailSendConfigured/)
   assert.match(read('src/lib/integrations.ts'), /per-workspace Gmail OAuth/)
   assert.match(read('src/app/api/auth/register/route.ts'), /isPlatformAdmin = false/)
 })

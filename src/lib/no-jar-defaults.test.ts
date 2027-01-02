@@ -55,7 +55,7 @@ test("hero is the original exact ZIP voyage composition with the new aim", () =>
   assert.match(home, /VyapaarSetu means Business Bridge/);
   assert.match(home, /customers, suppliers and partners/);
   assert.match(home, /Try the workspace/);
-  assert.match(home, /<Film \/>/);
+  assert.match(home, /<Film[\s>]/);
   assert.match(css, /url\('\/voyage\.webp'\) center center\/cover/);
   assert.doesNotMatch(home, /TableHero|Ask once\.|Just approve\./);
   assert.doesNotMatch(css, /exact-hero|table-empty|prop-directory/);

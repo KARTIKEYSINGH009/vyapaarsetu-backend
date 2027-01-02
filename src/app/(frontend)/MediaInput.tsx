@@ -2,6 +2,7 @@
 import { Paperclip } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { request } from './request'
+import { hi, type LanguageCode } from '@/lib/i18n'
 function event(target: HTMLMediaElement, type: string) {
   return new Promise<void>((resolve, reject) => {
     const timer = setTimeout(() => reject(Error()), 12000)
@@ -30,12 +31,14 @@ export default function MediaInput({
   attach,
   fill,
   warn,
+  language = 'en',
 }: {
   enabled: boolean
   voice: boolean
   attach: (m: { label: string; images: string[] }) => void
   fill: (s: string) => void
   warn: (s: string) => void
+  language?: LanguageCode
 }) {
   const ref = useRef<HTMLInputElement>(null),
     [busy, set] = useState(false)
@@ -53,16 +56,28 @@ export default function MediaInput({
         'audio/mp4',
       ].includes(file.type)
     )
-      return warn('Unsupported attachment format.')
-    if (file.size > 30000000) return warn('Use a file below 30 MB.')
+      return warn(language === 'hi' ? hi.workspace.media.unsupported : 'Unsupported attachment format.')
+    if (file.size > 30000000)
+      return warn(language === 'hi' ? hi.workspace.media.tooLarge : 'Use a file below 30 MB.')
     set(true)
     const url = URL.createObjectURL(file)
     try {
       const images: string[] = []
       if (file.type.startsWith('audio/')) {
         if (!voice || file.size > 1400000)
-          return warn('Connect Whisper and select an audio WebM, MP4 or OGG under 1.4 MB.')
-        if (!confirm('Send this recording to Whisper for transcription?')) return
+          return warn(
+            language === 'hi'
+              ? hi.workspace.media.whisperNeeded
+              : 'Connect Whisper and select an audio WebM, MP4 or OGG under 1.4 MB.',
+          )
+        if (
+          !confirm(
+            language === 'hi'
+              ? hi.workspace.media.sendWhisper
+              : 'Send this recording to Whisper for transcription?',
+          )
+        )
+          return
         const audio = await new Promise<string>((resolve, reject) => {
           const reader = new FileReader()
           reader.onload = () => resolve(String(reader.result))
@@ -74,7 +89,9 @@ export default function MediaInput({
       }
       if (!enabled)
         return warn(
-          'Image and video analysis requires a connected vision model and AI enabled under Tools.',
+          language === 'hi'
+            ? hi.workspace.media.visionNeeded
+            : 'Image and video analysis requires a connected vision model and AI enabled under Tools.',
         )
       if (file.type.startsWith('image/')) {
         const bitmap = await createImageBitmap(file)
@@ -93,11 +110,21 @@ export default function MediaInput({
         }
       }
       attach({
-        label: file.name.slice(0, 80) + (images.length > 1 ? ' (5 frames, no sound)' : ''),
+        label:
+          file.name.slice(0, 80) +
+          (images.length > 1
+            ? language === 'hi'
+              ? hi.workspace.media.frames
+              : ' (5 frames, no sound)'
+            : ''),
         images,
       })
     } catch {
-      warn('Unable to read that file. Check format and connection.')
+      warn(
+        language === 'hi'
+          ? hi.workspace.media.unreadable
+          : 'Unable to read that file. Check format and connection.',
+      )
     } finally {
       set(false)
       URL.revokeObjectURL(url)
@@ -119,7 +146,11 @@ export default function MediaInput({
       <button
         type="button"
         disabled={busy}
-        title="Attach image, video frames or voice note"
+        title={
+          language === 'hi'
+            ? hi.workspace.voice.attach
+            : 'Attach image, video frames or voice note'
+        }
         onClick={() => ref.current?.click()}
       >
         {busy ? '…' : <Paperclip />}

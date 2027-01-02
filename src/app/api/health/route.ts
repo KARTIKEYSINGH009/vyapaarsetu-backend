@@ -14,7 +14,11 @@ function readiness() {
     browserConfigured: integrations.browser.configured,
     whisperConfigured: integrations.voice.configured,
     emailConfigured: integrations.email.configured,
+    emailSendConfigured: integrations.email.configured,
     emailReadConfigured: integrations.emailRead.configured,
+    // Gmail read/send stays false until per-workspace OAuth exists;
+    // a deployment-wide Gmail token is never accepted.
+    gmailReadConfigured: integrations.emailRead.configured,
     whatsappOwnerSendReady: integrations.whatsapp.configured,
     llmConfigured: Boolean(process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY),
   };
