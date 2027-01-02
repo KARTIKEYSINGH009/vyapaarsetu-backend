@@ -81,7 +81,7 @@ test('Hindi matching and unit synonyms work', () => {
 test('provider readiness and production runbook are documented', () => {
   const env = read('.env.example')
   for (const key of [
-    'BROWSERLESS_TOKEN', 'BROWSERLESS_CDP_URL', 'OBSCURA_CDP_URL', 'OBSCURA_CDP_TOKEN', 'WHISPER_API_URL', 'WHISPER_API_KEY',
+    'HYPERBROWSER_API_KEY', 'BROWSERLESS_TOKEN', 'BROWSERLESS_CDP_URL', 'OBSCURA_CDP_URL', 'OBSCURA_CDP_TOKEN', 'WHISPER_API_URL', 'WHISPER_API_KEY',
     'BREVO_API_KEY', 'MAIL_FROM', 'GEMINI_API_KEY', 'OPENAI_API_KEY',
   ]) {
     assert.match(env, new RegExp(`^${key}=`, 'm'), key)

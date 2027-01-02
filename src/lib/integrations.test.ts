@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   browserConnectionConfig,
+  browserProviderOrder,
+  createHyperbrowserSession,
+  stopHyperbrowserSession,
   draftEmail,
   integrationStatus,
   normalizePhone,
@@ -137,4 +140,55 @@ test("email draft requires approval state", () => {
     "draft_awaiting_approval",
   );
   assert.throws(() => draftEmail({ to: "bad", subject: "x", body: "y" }));
+});
+
+test("Hyperbrowser is primary with Obscura backup; provider override preserves credits", () => {
+  const env = {
+    HYPERBROWSER_API_KEY: "hb-test",
+    OBSCURA_CDP_URL: "wss://browser.example.com/devtools/browser",
+    OBSCURA_CDP_TOKEN: "0123456789abcdef0123456789abcdef",
+    BROWSERLESS_TOKEN: "free-token",
+  };
+  assert.deepEqual(browserProviderOrder(env), ["hyperbrowser", "obscura", "browserless"]);
+  assert.deepEqual(browserProviderOrder({ ...env, AGENT_BROWSER_PROVIDER: "obscura" }), [
+    "obscura",
+    "hyperbrowser",
+    "browserless",
+  ]);
+  assert.equal(browserConnectionConfig(env).provider, "hyperbrowser");
+  assert.match(integrationStatus(env).browser.provider, /Hyperbrowser/);
+  assert.match(integrationStatus(env).browser.detail, /Obscura backup/);
+});
+
+test("Hyperbrowser session lifecycle uses x-api-key, plain session, explicit stop", async () => {
+  const calls: Array<{ url: string; method?: string; key?: string; body?: string }> = [];
+  const fetchImpl = async (input: any, init: any = {}) => {
+    calls.push({
+      url: String(input),
+      method: init.method,
+      key: init.headers?.["x-api-key"],
+      body: init.body,
+    });
+    if (String(input).endsWith("/stop")) return new Response('{"success":true}', { status: 200 });
+    return new Response(
+      JSON.stringify({ id: "sess-1", wsEndpoint: "wss://connect.hyperbrowser.ai/session" }),
+      { status: 200 },
+    );
+  };
+  const session = await createHyperbrowserSession("hb-test", fetchImpl as typeof fetch);
+  assert.equal(session.id, "sess-1");
+  assert.equal(calls[0].url, "https://api.hyperbrowser.ai/api/session");
+  assert.equal(calls[0].key, "hb-test");
+  assert.deepEqual(JSON.parse(calls[0].body!), {
+    timeoutMinutes: 5,
+    useStealth: false,
+    useProxy: false,
+  });
+  assert.equal(await stopHyperbrowserSession(session.id, "hb-test", fetchImpl as typeof fetch), true);
+  assert.equal(calls[1].url, "https://api.hyperbrowser.ai/api/session/sess-1/stop");
+  assert.equal(calls[1].method, "PUT");
+  await assert.rejects(
+    createHyperbrowserSession("bad", async () => new Response("no", { status: 401 })),
+    /API key was rejected/,
+  );
 });

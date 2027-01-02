@@ -9,7 +9,7 @@ added in Vercel and the flow is smoke-tested end to end.
 
 | Integration | Health field | Needs | Status |
 |---|---|---|---|
-| Agent browser | `browserConfigured` | Self-hosted Obscura on Render Free (`OBSCURA_CDP_URL` + `OBSCURA_CDP_TOKEN`); Browserless token only as fallback | Not configured — Render service/token pending |
+| Agent browser | `browserConfigured` | Hyperbrowser free credits (`HYPERBROWSER_API_KEY`) primary; Obscura on Render Free backup; Browserless last | Obscura configured in production; Hyperbrowser key pending signup |
 | Whisper voice fallback | `whisperConfigured` | `OPENAI_API_KEY`, or self-hosted `WHISPER_API_URL` (+ `WHISPER_API_KEY` if it requires one) | Not configured — TinyASR/browser voice is first |
 | Email send (Brevo) | `emailSendConfigured` | `BREVO_API_KEY` + verified-sender `MAIL_FROM` | Not configured — verification/reset/invite mail does not send until then |
 | Gmail read/send | `gmailReadConfigured` | Per-workspace Gmail OAuth (not built) | Disabled by design; a deployment-wide Gmail token is ignored |
@@ -20,7 +20,29 @@ added in Vercel and the flow is smoke-tested end to end.
 Environment names and comments live in `.env.example`. Secrets belong
 only in Vercel/local env, never in Git, docs or screenshots.
 
-## Agent browser: Obscura on Render first, Browserless fallback
+## Agent browser: Hyperbrowser primary, Obscura backup, Browserless last
+
+**Hyperbrowser** is primary when `HYPERBROWSER_API_KEY` is set: real
+cloud Chrome, fast session start, no cold wake. Free plan gives 5,000
+credits once (about 50 browser hours at 100 credits/hour, 1 concurrent
+session, 7-day retention); renewal is unclear, so credits are finite.
+Each approved job creates one plain session
+(`POST https://api.hyperbrowser.ai/api/session`, `x-api-key` header,
+`timeoutMinutes: 5`, no stealth, no proxy, no CAPTCHA solving),
+connects to its `wsEndpoint` over CDP, saves the same evidence, and
+always stops the session in `finally`
+(`PUT /api/session/{id}/stop`) so idle sessions do not burn credits.
+If Hyperbrowser fails, research falls through to Obscura, then
+Browserless, because it is read-only. Set
+`AGENT_BROWSER_PROVIDER=obscura` to run Obscura first and preserve
+credits. Signup is Kartikey personally at hyperbrowser.ai; stop at
+any card/payment request, copy the API key from the dashboard, set
+only `HYPERBROWSER_API_KEY` in Vercel production, then redeploy.
+
+Compared with Render Obscura: Hyperbrowser is faster and a real
+Chrome, but credits end; Obscura on Render Free is perpetual and
+open source, but 512 MB, weak CPU and about a minute to wake after
+15 idle minutes. Keeping both gives speed now and a free backup.
 
 Fallback free service: **Browserless** (used only when Obscura is not configured). Free plan needs no credit card,
 gives 1,000 units/month (1 unit = up to 30 seconds), 2 concurrent
@@ -31,10 +53,8 @@ route only: no stealth, proxy or CAPTCHA solving is requested.
 
 Compared 2 Jan 2027: Browserbase free is 1 browser hour/month and
 signup asks phone; Steel Launch gives $30 one-time credits for
-90 days; Hyperbrowser free gives 5,000 credits (about 50 hours,
-1 concurrent) but needs session create/stop lifecycle and credit
-renewal is unclear; Browserless renews monthly and needs no
-session API, so it is the easiest integration.
+90 days; Browserless renews monthly and needs no session API, but its
+free signups were paused when checked, so it stays last fallback.
 
 Signup (Kartikey personally, stop at any card/payment request):
 create the free Browserless account, copy the API token from the
@@ -71,9 +91,8 @@ OBSCURA_CDP_URL=wss://vyapaarsetu-obscura.onrender.com/devtools/browser
 OBSCURA_CDP_TOKEN=<same-token>
 ```
 
-Replace the host with the actual Render host. Obscura is primary:
-when its URL and token are set it wins even if a Browserless token is
-also present.
+Replace the host with the actual Render host. Obscura is the
+perpetual backup behind Hyperbrowser and ahead of Browserless.
 The older Oracle bundle remains in `deploy/obscura-oracle/` only for a
 future card-verified VPS; it is not the current path. Hugging Face Docker
 Spaces now require a paid plan to create, Fly no-card credit lasts 7 days

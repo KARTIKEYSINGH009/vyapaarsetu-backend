@@ -2,9 +2,11 @@
  * Provider integrations for the agent workspace.
  *
  * Honesty rules:
- * - Agent browser: self-hosted Obscura first (Render Free, Bearer token),
- *   Browserless free cloud CDP only as fallback. It is "connected" only
- *   when a server-side CDP endpoint/token is configured.
+ * - Agent browser: Hyperbrowser free credits first when its API key is
+ *   set (fast real Chrome, finite credits), self-hosted Obscura on
+ *   Render Free as perpetual backup, Browserless last. Set
+ *   AGENT_BROWSER_PROVIDER=obscura to preserve Hyperbrowser credits.
+ *   It is "connected" only when a provider key/endpoint is configured.
  * - TinyASR/on-device dictation is first choice in the UI. Whisper is an
  *   explicit server fallback and needs OPENAI_API_KEY or a self-hosted
  *   WHISPER_API_URL (OpenAI-compatible transcription endpoint).
@@ -24,6 +26,7 @@ export type ServiceStatus = {
 };
 
 export function integrationStatus(env: Record<string,string|undefined> = process.env) {
+  const hyperbrowser = Boolean(env.HYPERBROWSER_API_KEY);
   const browserless = Boolean(env.BROWSERLESS_TOKEN || env.BROWSERLESS_API_KEY);
   const obscura = Boolean(
     env.OBSCURA_CDP_URL?.startsWith("wss://") &&
@@ -37,13 +40,19 @@ export function integrationStatus(env: Record<string,string|undefined> = process
   const gmail = false;
   return {
     browser: {
-      configured: browserless || obscura,
-      provider: obscura ? "Obscura (open source, self-hosted)" : "Browserless cloud CDP",
-      detail: obscura
-        ? "Obscura CDP endpoint configured. Research is read-only and evidence is saved for approval."
-        : browserless
-          ? "Browserless CDP configured as fallback. Research is read-only and evidence is saved for approval."
-          : "Not connected. Host Obscura on Render and set its CDP URL and token.",
+      configured: hyperbrowser || browserless || obscura,
+      provider: hyperbrowser
+        ? "Hyperbrowser cloud Chrome (free credits)"
+        : obscura
+          ? "Obscura (open source, self-hosted)"
+          : "Browserless cloud CDP",
+      detail: hyperbrowser
+        ? `Hyperbrowser sessions configured${obscura ? " with Obscura backup" : ""}. Research is read-only and evidence is saved for approval.`
+        : obscura
+          ? "Obscura CDP endpoint configured. Research is read-only and evidence is saved for approval."
+          : browserless
+            ? "Browserless CDP configured as fallback. Research is read-only and evidence is saved for approval."
+            : "Not connected. Add HYPERBROWSER_API_KEY or host Obscura on Render.",
     } satisfies ServiceStatus,
     voice: {
       configured: whisper,
@@ -201,18 +210,88 @@ export async function transcribeWithWhisper(audioDataUrl: string, language?: str
 
 type CdpMessage = { id?: number; method?: string; params?: any; result?: any; error?: any; sessionId?: string };
 
+export type BrowserProvider = "hyperbrowser" | "browserless" | "obscura";
+
 export type BrowserConnectionConfig = {
-  provider: "browserless" | "obscura";
+  provider: BrowserProvider;
   url: string;
-  headers: { Authorization: string };
+  headers: Record<string, string>;
 };
+
+export function browserProviderOrder(
+  env: Record<string, string | undefined> = process.env,
+): BrowserProvider[] {
+  const configured: BrowserProvider[] = [];
+  if (env.HYPERBROWSER_API_KEY) configured.push("hyperbrowser");
+  if (env.OBSCURA_CDP_URL && env.OBSCURA_CDP_TOKEN) configured.push("obscura");
+  if (env.BROWSERLESS_TOKEN || env.BROWSERLESS_API_KEY) configured.push("browserless");
+  const preferred = env.AGENT_BROWSER_PROVIDER?.trim().toLowerCase() as BrowserProvider | undefined;
+  if (preferred && configured.includes(preferred)) {
+    return [preferred, ...configured.filter((provider) => provider !== preferred)];
+  }
+  return configured;
+}
+
+export async function createHyperbrowserSession(
+  apiKey: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ id: string; wsEndpoint: string }> {
+  const response = await fetchImpl("https://api.hyperbrowser.ai/api/session", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-api-key": apiKey },
+    // Plain session only: no stealth, proxy or CAPTCHA solving. Five
+    // minutes caps credit burn if stop ever fails; we stop in finally.
+    body: JSON.stringify({ timeoutMinutes: 5, useStealth: false, useProxy: false }),
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!response.ok) {
+    throw new Error(
+      response.status === 401 || response.status === 403
+        ? "Hyperbrowser API key was rejected. Check HYPERBROWSER_API_KEY in Vercel."
+        : `Hyperbrowser session create failed (${response.status}).`,
+    );
+  }
+  const data = (await response.json().catch(() => ({}))) as { id?: string; wsEndpoint?: string };
+  if (!data.id || !data.wsEndpoint?.startsWith("wss://")) {
+    throw new Error("Hyperbrowser returned no secure CDP endpoint.");
+  }
+  return { id: data.id, wsEndpoint: data.wsEndpoint };
+}
+
+export async function stopHyperbrowserSession(
+  sessionId: string,
+  apiKey: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<boolean> {
+  try {
+    const response = await fetchImpl(
+      `https://api.hyperbrowser.ai/api/session/${encodeURIComponent(sessionId)}/stop`,
+      {
+        method: "PUT",
+        headers: { "x-api-key": apiKey },
+        signal: AbortSignal.timeout(10000),
+      },
+    );
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
 
 export function browserConnectionConfig(
   env: Record<string, string | undefined> = process.env,
+  provider?: BrowserProvider,
 ): BrowserConnectionConfig {
+  const order = provider ? [provider] : browserProviderOrder(env);
+  if (order[0] === "hyperbrowser") {
+    // Hyperbrowser needs a session create first; runBrowserResearch does
+    // that lifecycle. This config is only the resolved provider marker.
+    if (!env.HYPERBROWSER_API_KEY) throw new Error("HYPERBROWSER_API_KEY is not set.");
+    return { provider: "hyperbrowser", url: "wss://api.hyperbrowser.ai/api/session", headers: {} };
+  }
   const raw = env.OBSCURA_CDP_URL;
   const token = env.OBSCURA_CDP_TOKEN;
-  if (raw && token) {
+  if (order[0] === "obscura" && raw && token) {
     if (new TextEncoder().encode(token).byteLength < 32) throw new Error("OBSCURA_CDP_TOKEN must be at least 32 bytes.");
     const url = new URL(raw);
     if (url.protocol !== "wss:") throw new Error("Obscura CDP endpoint must use wss:// in production.");
@@ -220,7 +299,7 @@ export function browserConnectionConfig(
     return { provider: "obscura", url: url.toString(), headers: { Authorization: `Bearer ${token}` } };
   }
   const browserlessToken = env.BROWSERLESS_TOKEN || env.BROWSERLESS_API_KEY;
-  if (browserlessToken) {
+  if (order[0] === "browserless" && browserlessToken) {
     const url = new URL(env.BROWSERLESS_CDP_URL || "wss://production-sfo.browserless.io");
     if (url.protocol !== "wss:") throw new Error("Browserless CDP endpoint must use wss://.");
     // Bearer header keeps the token out of URLs/logs. Plain route only:
@@ -229,11 +308,11 @@ export function browserConnectionConfig(
     url.searchParams.set("timeout", "110000");
     return { provider: "browserless", url: url.toString(), headers: { Authorization: `Bearer ${browserlessToken}` } };
   }
-  throw new Error("Agent browser is not connected. Host Obscura on Render and set OBSCURA_CDP_URL and OBSCURA_CDP_TOKEN.");
+  throw new Error("Agent browser is not connected. Add HYPERBROWSER_API_KEY or host Obscura on Render.");
 }
 
 export function obscuraConnectionConfig(env: Record<string,string|undefined> = process.env) {
-  const { url, headers } = browserConnectionConfig({ OBSCURA_CDP_URL: env.OBSCURA_CDP_URL, OBSCURA_CDP_TOKEN: env.OBSCURA_CDP_TOKEN });
+  const { url, headers } = browserConnectionConfig({ OBSCURA_CDP_URL: env.OBSCURA_CDP_URL, OBSCURA_CDP_TOKEN: env.OBSCURA_CDP_TOKEN }, "obscura");
   return { url, headers };
 }
 
@@ -275,9 +354,11 @@ export async function warmUpObscura(
   }
 }
 
-export async function runBrowserResearch(input: { url: string; task: string }) {
-  const target = validatePublicHttpsUrl(input.url);
-  const connection = browserConnectionConfig();
+async function runCdpResearch(
+  connection: BrowserConnectionConfig,
+  target: URL,
+  input: { url: string; task: string },
+) {
   await warmUpObscura(connection);
   const ws = new WebSocket(connection.url, { headers: connection.headers });
   let nextId = 1;
@@ -346,6 +427,45 @@ export async function runBrowserResearch(input: { url: string; task: string }) {
   } finally {
     ws.close();
   }
+}
+
+/**
+ * Owner approval is enforced by the workspace route before this runs.
+ * Providers are tried in order (Hyperbrowser free credits, Obscura
+ * Render backup, Browserless last) because research is read-only, so a
+ * failed attempt can safely fall through to the next provider.
+ */
+export async function runBrowserResearch(input: { url: string; task: string }) {
+  const target = validatePublicHttpsUrl(input.url);
+  const order = browserProviderOrder();
+  if (!order.length) {
+    throw new Error("Agent browser is not connected. Add HYPERBROWSER_API_KEY or host Obscura on Render.");
+  }
+  const failures: string[] = [];
+  for (const provider of order) {
+    let sessionId: string | null = null;
+    try {
+      let connection: BrowserConnectionConfig;
+      if (provider === "hyperbrowser") {
+        const apiKey = process.env.HYPERBROWSER_API_KEY!;
+        const session = await createHyperbrowserSession(apiKey);
+        sessionId = session.id;
+        // wsEndpoint is a per-session secure CDP URL; the API key itself
+        // is never sent over the WebSocket or stored in evidence.
+        connection = { provider, url: session.wsEndpoint, headers: {} };
+      } else {
+        connection = browserConnectionConfig(process.env, provider);
+      }
+      return await runCdpResearch(connection, target, input);
+    } catch (error) {
+      failures.push(`${provider}: ${error instanceof Error ? error.message : "failed"}`);
+    } finally {
+      if (sessionId && process.env.HYPERBROWSER_API_KEY) {
+        await stopHyperbrowserSession(sessionId, process.env.HYPERBROWSER_API_KEY);
+      }
+    }
+  }
+  throw new Error(`Agent browser research failed (${failures.join("; ")}).`);
 }
 
 // Backwards-compatible name for existing workspace route/tests.

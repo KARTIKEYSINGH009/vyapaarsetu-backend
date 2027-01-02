@@ -350,7 +350,7 @@ export default function Board({
       window.confirm(
         tr(
           t.prompts.readPage,
-          'Read the first HTTPS link using Obscura and save evidence? Cancel to send the message without browsing.',
+          'Read the first HTTPS link using the agent browser and save evidence? Cancel to send the message without browsing.',
         ),
       )
     )
@@ -405,7 +405,7 @@ export default function Board({
   }
   const services = [
     ['chat', 'Business chat', 'OpenAI compatible'],
-    ['browser', 'Agent browser', 'Obscura open source'],
+    ['browser', 'Agent browser', 'Hyperbrowser · Obscura backup'],
     ['voice', 'Voice', 'TinyASR first · Whisper fallback'],
     ['whatsapp', 'WhatsApp drafts', 'wa.me · you tap send'],
     ['email', 'Email', 'Brevo send · Gmail read'],
@@ -414,13 +414,13 @@ export default function Board({
   function run(tool: string) {
     perform(async () => {
       if (tool === 'browser') {
-        const url = prompt(tr(t.prompts.obscuraLink, 'HTTPS link for Obscura to research'))
+        const url = prompt(tr(t.prompts.obscuraLink, 'HTTPS link for the agent browser to research'))
         if (
           !url ||
           !confirm(
             tr(
           t.prompts.obscuraApprove,
-              'Approve read-only Obscura research and evidence saving?',
+              'Approve read-only agent browser research and evidence saving?',
             ),
           )
         )
@@ -771,7 +771,7 @@ export default function Board({
           <div className="bar">
             <strong>
               {panel === 'Browser'
-                ? tr(t.agentBrowser, 'Agent browser · Obscura')
+                ? tr(t.agentBrowser, 'Agent browser')
                 : language === 'hi'
                   ? t.panels[panel] || panel
                   : panel}
@@ -923,7 +923,7 @@ export default function Board({
                   <>
                     <iframe
                       className="w-full h-[65dvh] rounded-xl"
-                      title={tr(t.evidenceView, 'Obscura evidence view')}
+                      title={tr(t.evidenceView, 'Agent browser evidence view')}
                       referrerPolicy="no-referrer"
                       sandbox="allow-scripts allow-same-origin allow-forms"
                       src={url}
@@ -942,11 +942,11 @@ export default function Board({
                       {tools.browser
                         ? tr(
                             t.obscuraReady,
-                            'Give Obscura an HTTPS link. It researches read-only and saves evidence for your approval.',
+                            'Give the agent browser an HTTPS link. It researches read-only and saves evidence for your approval.',
                           )
                         : tr(
                             t.obscuraNotConnected,
-                            'Obscura is not connected yet. Host it and add its endpoint; no fake browsing.',
+                            'Agent browser is not connected yet. Add a provider key or host Obscura; no fake browsing.',
                           )}
                     </p>
                     {tools.browser && (
@@ -959,7 +959,7 @@ export default function Board({
                           )
                         }
                       >
-                        {tr(t.researchObscura, 'Research with Obscura')}
+                        {tr(t.researchObscura, 'Research with agent browser')}
                       </button>
                     )}
                     <button className="chip mt-5" onClick={() => openPanel('Quote')}>
@@ -975,7 +975,7 @@ export default function Board({
                 <div className="text-sm my-3">
                   {tr(
                     t.connectionsNote,
-                    'TinyASR voice stays on this device first. Whisper, Obscura and email run only after your approval. WhatsApp drafts open wa.me for you to send from your own number.',
+                    'TinyASR voice stays on this device first. Whisper, agent browser and email run only after your approval. WhatsApp drafts open wa.me for you to send from your own number.',
                   )}
                 </div>
                 {tools.chat && (
